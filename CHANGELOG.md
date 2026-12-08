@@ -15,9 +15,16 @@ final stable entry at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Glass skin and Glass terminal theme.** Glass across the whole window,
+  terminal included, like zorite's Glass skin; pick both together. Any
+  terminal theme can now make its background translucent with an
+  `#rrggbbaa` value.
+
 ### Changed
 
-- **Moved to GPUI Kit 0.10.0** (gpui-pre 0.3.12), in step with the other
+- **Moved to GPUI Kit 0.13.0** (gpui-pre 0.3.16), in step with the other
   packetThrower apps.
 
 ## [0.17.1] — 2026-11-13

@@ -114,6 +114,10 @@ impl Dimensions for Dims {
 pub struct Palette {
     pub fg: Rgb,
     pub bg: Rgb,
+    /// The background's alpha, from a theme's `#rrggbbaa` background
+    /// (opaque otherwise). Below 255 the terminal shows what's behind
+    /// it — the Glass skin's blur.
+    pub bg_alpha: u8,
     pub cursor: Rgb,
     /// Background fill painted behind selected cells. Sourced from
     /// the theme's `selection` field (see `from_theme`).
@@ -155,6 +159,7 @@ impl Palette {
         Palette {
             fg: rgb(0xe4, 0xe4, 0xe7),
             bg: rgb(0x0b, 0x0b, 0x0d),
+            bg_alpha: 0xff,
             cursor: rgb(0xe4, 0xe4, 0xe7),
             // The pre-theming default — the muted blue-grey that
             // used to live in `terminal_grid::SELECTION_BG`.
@@ -190,6 +195,12 @@ impl Palette {
         Palette {
             fg: pick(&theme.foreground, fb.fg),
             bg: pick(&theme.background, fb.bg),
+            bg_alpha: theme
+                .background
+                .strip_prefix('#')
+                .filter(|h| h.len() == 8)
+                .and_then(|h| u8::from_str_radix(&h[6..], 16).ok())
+                .unwrap_or(0xff),
             cursor: pick(&theme.cursor, fb.cursor),
             selection: pick(&theme.selection, fb.selection),
             // `selectionForeground` is optional in the theme
@@ -217,7 +228,8 @@ impl Palette {
     }
 }
 
-/// Parse `#rrggbb` / `#rrggbbaa` (alpha discarded) → `Rgb`. Returns
+/// Parse `#rrggbb` / `#rrggbbaa` (alpha discarded; only the
+/// background keeps it, as `Palette::bg_alpha`) → `Rgb`. Returns
 /// `None` for anything that doesn't start with `#` or whose hex
 /// digits don't parse — caller picks the fallback colour.
 fn parse_hex_rgb(s: &str) -> Option<Rgb> {

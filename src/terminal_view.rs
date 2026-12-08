@@ -36,10 +36,10 @@ use alacritty_terminal::{
     vte::ansi::Processor,
 };
 use gpui::{
-    black, div, font, prelude::*, px, relative, rgb, rgba, App, Bounds, ClipboardItem, Context,
-    Entity, FocusHandle, Focusable, IntoElement, KeyDownEvent, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point as PixelPoint, Render, ScrollDelta,
-    ScrollEvent, Task, TextRun, Window,
+    black, div, font, prelude::*, px, relative, rgba, App, Bounds, ClipboardItem, Context, Entity,
+    FocusHandle, Focusable, IntoElement, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point as PixelPoint, Render, ScrollDelta, ScrollEvent,
+    Task, TextRun, Window,
 };
 use gpui_kit::component::{
     menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
@@ -1705,7 +1705,9 @@ impl Render for TerminalView {
             // `relative` so the scroll-indicator overlay below can
             // anchor to this div with absolute positioning.
             .relative()
-            .bg(rgb(pack(self.palette.bg)))
+            .bg(rgba(
+                pack(self.palette.bg) << 8 | self.palette.bg_alpha as u32,
+            ))
             .p(px(GRID_PADDING_PX))
             // Key context — gates the `TerminalCopy`, `TerminalPaste`,
             // and `TerminalSelectAll` KeyBindings (registered with
