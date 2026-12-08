@@ -32,8 +32,8 @@ use std::rc::Rc;
 use alacritty_terminal::vte::ansi::Rgb;
 use gpui::{
     fill, font, point, px, rgb, rgba, size, App, Bounds, Element, ElementId, FontWeight,
-    GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels, Size, StrikethroughStyle,
-    Style, TextAlign, TextRun, UnderlineStyle, Window,
+    GlobalElementId, InspectorElementId, LayoutId, Pixels, Size, StrikethroughStyle, Style,
+    TextAlign, TextRun, UnderlineStyle, Window,
 };
 
 /// Single-family monospace per platform. The new gpui's
@@ -430,13 +430,6 @@ impl GridElement {
             bell_flash,
             bounds_sink,
         }
-    }
-}
-
-impl IntoElement for GridElement {
-    type Element = Self;
-    fn into_element(self) -> Self::Element {
-        self
     }
 }
 

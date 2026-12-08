@@ -2209,14 +2209,14 @@ impl AppView {
                 cx.new(|cx| Root::new(view, window, cx))
             },
         );
-        match opened {
-            Ok(handle) => {
-                self.settings_window = Some(handle);
-            }
+        cx.spawn(async move |this, cx| match opened.await {
+            Ok(handle) => this.update(cx, |this, _| this.settings_window = Some(handle)),
             Err(err) => {
                 log::error!("open settings window: {err}");
+                Ok(())
             }
-        }
+        })
+        .detach_and_log_err(cx);
     }
 
     /// Set the transient status-bar log line for the user.
@@ -2848,7 +2848,7 @@ impl AppView {
         let scrollback = self.settings_bus.read(cx).current().effective_scrollback();
         let new_terminal =
             cx.new(|cx| TerminalView::new(24, 80, Palette::baudrun(), scrollback, cx));
-        if let Err(err) = open_app_window(
+        open_app_window(
             cx,
             WindowInit::Fresh(new_terminal),
             None,
@@ -2857,9 +2857,8 @@ impl AppView {
             self.skins_store.clone(),
             self.highlight_store.clone(),
             self.themes_store.clone(),
-        ) {
-            log::error!("open new window: {err}");
-        }
+        )
+        .detach_and_log_err(cx);
     }
 
     /// Open a fresh window and immediately connect it to the named
@@ -2875,7 +2874,7 @@ impl AppView {
         let scrollback = self.settings_bus.read(cx).current().effective_scrollback();
         let new_terminal =
             cx.new(|cx| TerminalView::new(24, 80, Palette::baudrun(), scrollback, cx));
-        if let Err(err) = open_app_window(
+        open_app_window(
             cx,
             WindowInit::FreshAutoConnect {
                 terminal: new_terminal,
@@ -2887,9 +2886,8 @@ impl AppView {
             self.skins_store.clone(),
             self.highlight_store.clone(),
             self.themes_store.clone(),
-        ) {
-            log::error!("connect in new window: {err}");
-        }
+        )
+        .detach_and_log_err(cx);
     }
 
     /// Take ownership of every piece of live-session state from this
@@ -3248,7 +3246,7 @@ impl AppView {
         self.terminal = cx.new(|cx| TerminalView::new(24, 80, Palette::baudrun(), scrollback, cx));
         cx.notify();
 
-        if let Err(err) = open_app_window(
+        let opened = open_app_window(
             cx,
             WindowInit::WithSession(Box::new(bundle)),
             at,
@@ -3257,15 +3255,19 @@ impl AppView {
             self.skins_store.clone(),
             self.highlight_store.clone(),
             self.themes_store.clone(),
-        ) {
-            self.log_event(
-                t!("app.move_session_failed", error = err),
-                LogSeverity::Error,
-                cx,
-            );
-            return;
-        }
-        self.log_event(t!("app.session_moved"), LogSeverity::Info, cx);
+        );
+        cx.spawn(async move |this, cx| {
+            let result = opened.await;
+            this.update(cx, |this, cx| match result {
+                Ok(_) => this.log_event(t!("app.session_moved"), LogSeverity::Info, cx),
+                Err(err) => this.log_event(
+                    t!("app.move_session_failed", error = err),
+                    LogSeverity::Error,
+                    cx,
+                ),
+            })
+        })
+        .detach_and_log_err(cx);
     }
 
     /// Complete (or cancel) a profile-drag tear-off. Fired by the

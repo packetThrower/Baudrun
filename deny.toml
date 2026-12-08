@@ -48,18 +48,11 @@ allow = [
 # Per-crate exceptions for license expressions that are valid for
 # the specific dep but not worth blessing globally.
 [[licenses.exceptions]]
-# libbz2-rs-sys carries the bzip2 library's own BSD-style license.
-# Pulled in transitively via `bzip2` (gpui dep tree); scoped here
-# rather than added project-wide.
-crate = "libbz2-rs-sys"
-allow = ["bzip2-1.0.6"]
-
-[[licenses.exceptions]]
-# libfuzzer-sys is "MIT OR Apache-2.0" AND NCSA. NCSA is OSI-
-# approved BSD-derived; scoped to this one crate (fuzzer harness,
-# transitive via gpui) rather than blanket-allowing NCSA.
-crate = "libfuzzer-sys"
-allow = ["NCSA"]
+# xxhash-rust is BSL-1.0 (Boost: OSI-approved, FSF-free, GPL-
+# compatible). Transitive via notify -> gpui-component (GPUI Kit
+# 0.13); scoped here rather than added project-wide.
+crate = "xxhash-rust"
+allow = ["BSL-1.0"]
 
 # `unescaper` ships with the deprecated `GPL-3.0/MIT` SPDX
 # expression in its Cargo.toml. The slash form means "user picks
