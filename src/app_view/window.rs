@@ -59,7 +59,7 @@ pub fn open_app_window(
     skins_store: Rc<skins::Store>,
     highlight_store: Rc<highlight::Store>,
     themes_store: Rc<themes::Store>,
-) -> gpui::Result<WindowHandle<Root>> {
+) -> gpui::Task<gpui::Result<WindowHandle<Root>>> {
     let current_settings = settings_bus.read(cx).current().clone();
     let restore_state = !current_settings.disable_window_state_restore;
     let mut bounds = restore_state

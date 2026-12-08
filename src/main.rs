@@ -59,7 +59,7 @@ use std::rc::Rc;
 
 use gpui::{
     Action, App, AppContext, Context, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem,
-    Window,
+    TaskExt, Window,
 };
 use gpui_kit::component::{scroll::ScrollbarMode, Root, Theme, WindowExt};
 
@@ -446,7 +446,7 @@ fn main() {
         let profiles_bus_entity = cx.new(|_| profiles_bus::ProfilesBus);
         cx.set_global(profiles_bus::GlobalProfilesBus(profiles_bus_entity));
 
-        let window = match open_app_window(
+        let window = open_app_window(
             cx,
             WindowInit::Fresh(terminal.clone()),
             None,
@@ -455,66 +455,7 @@ fn main() {
             skins_store.clone(),
             highlight_store.clone(),
             themes_store.clone(),
-        ) {
-            Ok(window) => window,
-            Err(err) => {
-                // Window creation can fail when the OS can't hand
-                // gpui a graphics device — driver paused, headless
-                // session, GPU exhaustion. Most visibly: the winget
-                // validator's arm64 sandbox can't initialize a DXGI
-                // device on the launch test
-                // (DXGI_ERROR_NOT_CURRENTLY_AVAILABLE, HRESULT
-                // 0x887A0022).
-                //
-                // Log the error, pop a Windows error dialog (release
-                // builds are `windows_subsystem = "windows"`, so
-                // `log::error!` is invisible without a console — the
-                // dialog is the only feedback path that reaches the
-                // user). Then `return` from the `app.run` closure and
-                // let gpui's event loop idle with no live windows.
-                //
-                // Two things this DOES NOT do, and the reasons matter:
-                //
-                //   * No `cx.quit()`. Calling it from inside the
-                //     initial `app.run` setup closure re-borrows
-                //     gpui's internal RefCell (held during the
-                //     first-run callback) and panics in
-                //     `async_context.rs:65:27` with "RefCell already
-                //     borrowed" — `panic = "abort"` then turns that
-                //     into STATUS_STACK_BUFFER_OVERRUN. `cx.quit()`
-                //     is safe from action handlers and deferred
-                //     closures (Zed's `fail_to_open_window_async`
-                //     dispatches through `cx.spawn`'s async
-                //     continuation, so by the time it runs the
-                //     RefCell is no longer held), but not here. We
-                //     caught this on v0.12.3's winget validator run
-                //     (microsoft/winget-pkgs#377384).
-                //
-                //   * No `std::process::exit(...)`. A clean non-zero
-                //     exit reads to the winget validator as a launch
-                //     failure; exit code 0 in under 10 seconds is
-                //     undocumented territory. Idling the empty event
-                //     loop instead matches PortFinder's known-good
-                //     `let _ = cx.open_window(...)` pattern in
-                //     `app_view::run`, which clears the same
-                //     validator on the same sandbox image because
-                //     the validator's timeout fires before any exit
-                //     code is recorded.
-                //
-                // Real-user UX trade-off: on a broken-GPU machine
-                // the user sees the MessageBox, clicks OK, and the
-                // process keeps running invisibly until they kill
-                // it via Task Manager. Annoying but not crashy, and
-                // the DXGI not-currently-available state is
-                // typically transient (the HRESULT name itself reads
-                // "may become available later") so this path is
-                // rare on actual hardware.
-                log::error!("failed to open window: {err:?}");
-                #[cfg(target_os = "windows")]
-                show_window_open_error_dialog(&err);
-                return;
-            }
-        };
+        );
 
         // Boot-time update check — fire-and-forget. Respects the
         // user's `disable_update_check` opt-out from Settings →
@@ -612,9 +553,72 @@ fn main() {
         // (handle invalidated, etc.) log and carry on rather than
         // aborting the whole app; the window is already open and
         // a click into the viewport recovers focus.
-        if let Err(err) = window.update(cx, |_, window, cx| viewport_focus.focus(window, cx)) {
-            log::warn!("focus terminal view at boot: {err}");
-        }
+        cx.spawn(async move |cx| match window.await {
+            Ok(window) => {
+                if let Err(err) =
+                    window.update(cx, |_, window, cx| viewport_focus.focus(window, cx))
+                {
+                    log::warn!("focus terminal view at boot: {err}");
+                }
+            }
+            Err(err) => {
+                // Window creation can fail when the OS can't hand
+                // gpui a graphics device — driver paused, headless
+                // session, GPU exhaustion. Most visibly: the winget
+                // validator's arm64 sandbox can't initialize a DXGI
+                // device on the launch test
+                // (DXGI_ERROR_NOT_CURRENTLY_AVAILABLE, HRESULT
+                // 0x887A0022).
+                //
+                // Log the error, pop a Windows error dialog (release
+                // builds are `windows_subsystem = "windows"`, so
+                // `log::error!` is invisible without a console — the
+                // dialog is the only feedback path that reaches the
+                // user). Then `return` from the `app.run` closure and
+                // let gpui's event loop idle with no live windows.
+                //
+                // Two things this DOES NOT do, and the reasons matter:
+                //
+                //   * No `cx.quit()`. Calling it from inside the
+                //     initial `app.run` setup closure re-borrows
+                //     gpui's internal RefCell (held during the
+                //     first-run callback) and panics in
+                //     `async_context.rs:65:27` with "RefCell already
+                //     borrowed" — `panic = "abort"` then turns that
+                //     into STATUS_STACK_BUFFER_OVERRUN. `cx.quit()`
+                //     is safe from action handlers and deferred
+                //     closures (Zed's `fail_to_open_window_async`
+                //     dispatches through `cx.spawn`'s async
+                //     continuation, so by the time it runs the
+                //     RefCell is no longer held), but not here. We
+                //     caught this on v0.12.3's winget validator run
+                //     (microsoft/winget-pkgs#377384).
+                //
+                //   * No `std::process::exit(...)`. A clean non-zero
+                //     exit reads to the winget validator as a launch
+                //     failure; exit code 0 in under 10 seconds is
+                //     undocumented territory. Idling the empty event
+                //     loop instead matches PortFinder's known-good
+                //     `let _ = cx.open_window(...)` pattern in
+                //     `app_view::run`, which clears the same
+                //     validator on the same sandbox image because
+                //     the validator's timeout fires before any exit
+                //     code is recorded.
+                //
+                // Real-user UX trade-off: on a broken-GPU machine
+                // the user sees the MessageBox, clicks OK, and the
+                // process keeps running invisibly until they kill
+                // it via Task Manager. Annoying but not crashy, and
+                // the DXGI not-currently-available state is
+                // typically transient (the HRESULT name itself reads
+                // "may become available later") so this path is
+                // rare on actual hardware.
+                log::error!("failed to open window: {err:?}");
+                #[cfg(target_os = "windows")]
+                show_window_open_error_dialog(&err);
+            }
+        })
+        .detach();
 
         cx.activate(true);
     });
@@ -757,7 +761,7 @@ fn install_app_menu(
             let terminal = cx.new(|cx| {
                 TerminalView::new(24, 80, term_bridge::Palette::baudrun(), scrollback, cx)
             });
-            if let Err(err) = open_app_window(
+            open_app_window(
                 cx,
                 WindowInit::Fresh(terminal),
                 None,
@@ -766,9 +770,8 @@ fn install_app_menu(
                 skins_store.clone(),
                 highlight_store.clone(),
                 themes_store.clone(),
-            ) {
-                log::error!("menu: new window: {err}");
-            }
+            )
+            .detach_and_log_err(cx);
         });
     }
 
@@ -1494,7 +1497,7 @@ fn handle_reopen(cx: &mut App) {
     let themes_store = shared.themes_store.clone();
     let terminal =
         cx.new(|cx| TerminalView::new(24, 80, term_bridge::Palette::baudrun(), scrollback, cx));
-    if let Err(err) = open_app_window(
+    open_app_window(
         cx,
         WindowInit::Fresh(terminal),
         None,
@@ -1503,9 +1506,8 @@ fn handle_reopen(cx: &mut App) {
         skins_store,
         highlight_store,
         themes_store,
-    ) {
-        log::error!("reopen: spawn welcome window: {err}");
-    }
+    )
+    .detach_and_log_err(cx);
 }
 
 /// Quit gate: if any window has a live serial session, show a
