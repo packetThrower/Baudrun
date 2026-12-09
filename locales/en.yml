@@ -24,6 +24,10 @@ terminal:
     paste: Paste
     select_all: Select All
     clear: Clear
+  find:
+    placeholder: Find
+    none: No results
+    count: "%{current} of %{total}"
   paste_confirm:
     title: "Paste multiple lines?"
     body: "About to paste %{count} lines into the terminal."

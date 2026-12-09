@@ -127,6 +127,8 @@ pub(crate) mod actions {
             TerminalCopy,
             TerminalPaste,
             TerminalSelectAll,
+            // Find in scrollback (⌘F) — opens the terminal's find bar.
+            TerminalFind,
             // Tab / Shift-Tab. GPUI Kit's `Root` context binds both
             // to focus traversal, and a dispatched action stops key
             // propagation — so without a more specific binding the
@@ -151,7 +153,8 @@ pub(crate) mod actions {
 use actions::{
     About, ClearTerminal, Connect, ConnectToProfile, Disconnect, FontDecrease, FontIncrease,
     FontReset, NewProfile, NewWindow, OpenInNewWindow, OpenSettings, Quit, Resume, SendBreak,
-    SendFile, Suspend, TerminalCopy, TerminalPaste, TerminalSelectAll, TerminalTab, ToggleSidebar,
+    SendFile, Suspend, TerminalCopy, TerminalFind, TerminalPaste, TerminalSelectAll, TerminalTab,
+    ToggleSidebar,
 };
 
 /// Default baud rate. 9600 8N1 is the universal serial-console speed
@@ -749,6 +752,9 @@ fn install_app_menu(
     cx.on_action(|_: &TerminalSelectAll, cx| {
         dispatch_to_app_view(cx, |app, _window, cx| app.shortcut_terminal_select_all(cx));
     });
+    cx.on_action(|_: &TerminalFind, cx| {
+        dispatch_to_app_view(cx, |app, window, cx| app.shortcut_terminal_find(window, cx));
+    });
 
     {
         let profile_store = profile_store.clone();
@@ -995,6 +1001,7 @@ fn key_binding_for_action(id: &str, gpui_spec: &str, cx: &App) -> Option<KeyBind
         "copy" => (Box::new(TerminalCopy), Some("Terminal")),
         "paste" => (Box::new(TerminalPaste), Some("Terminal")),
         "select-all" => (Box::new(TerminalSelectAll), Some("Terminal")),
+        "find" => (Box::new(TerminalFind), Some("Terminal")),
         unknown => {
             log::warn!("shortcut: unknown action id {unknown}");
             return None;
@@ -1056,6 +1063,8 @@ fn install_menus(cx: &mut App) {
             MenuItem::action("Paste", TerminalPaste),
             MenuItem::separator(),
             MenuItem::action("Select All", TerminalSelectAll),
+            MenuItem::separator(),
+            MenuItem::action("Find…", TerminalFind),
         ]),
         Menu::new("Session").items([
             MenuItem::action("Connect", Connect),

@@ -61,6 +61,7 @@ pub(crate) const SHORTCUT_ACTIONS: &[&str] = &[
     "copy",
     "paste",
     "select-all",
+    "find",
 ];
 
 pub(super) fn shortcut_label(action: &'static str) -> &'static str {
@@ -80,6 +81,7 @@ pub(super) fn shortcut_label(action: &'static str) -> &'static str {
         "copy" => "Copy",
         "paste" => "Paste",
         "select-all" => "Select all",
+        "find" => "Find in scrollback",
         _ => action,
     }
 }
@@ -111,6 +113,7 @@ fn default_for_action(action: &str) -> &'static str {
         "copy" => "Meta+C",
         "paste" => "Meta+V",
         "select-all" => "Meta+A",
+        "find" => "Meta+F",
         _ => "",
     }
 }
@@ -141,6 +144,9 @@ fn default_for_action(action: &str) -> &'static str {
         "copy" => "Control+C",
         "paste" => "Control+V",
         "select-all" => "Control+A",
+        // Not plain Ctrl+F: that's forward-character on Cisco IOS and
+        // most shells, so it stays on the wire.
+        "find" => "Control+Shift+F",
         _ => "",
     }
 }

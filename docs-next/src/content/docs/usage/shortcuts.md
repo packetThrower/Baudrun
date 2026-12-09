@@ -35,9 +35,15 @@ way you'd expect; the terminal binding doesn't shadow it.
 | Copy selection | `⌘C` | `Ctrl+C` |
 | Paste | `⌘V` | `Ctrl+V` |
 | Select all (full scrollback + viewport) | `⌘A` | `Ctrl+A` |
+| Find in scrollback | `⌘F` | `Ctrl+Shift+F` |
 
-The right-click context menu on the terminal grid offers the same
-three actions plus **Clear**, with **Copy** greyed when there's no
+**Find** opens a bar over the terminal. Matches highlight as you type
+(all-lower-case queries ignore case); **Enter** steps to older output,
+**Shift+Enter** back down, **Esc** closes it. Plain `Ctrl+F` stays on the
+wire — it's forward-character on Cisco IOS and most shells.
+
+The right-click context menu on the terminal grid offers Copy, Paste
+and Select all plus **Clear**, with **Copy** greyed when there's no
 selection.
 
 :::caution

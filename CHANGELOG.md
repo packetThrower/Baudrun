@@ -17,6 +17,10 @@ final stable entry at tag time.
 
 ### Added
 
+- **Find in scrollback.** ⌘F (Ctrl+Shift+F on Windows and Linux) opens a
+  find bar over the terminal: matches highlight as you type, Enter steps to
+  older output and Shift+Enter back, Esc closes. Also in Edit → Find… and
+  rebindable in Settings → Shortcuts.
 - **Glass skin and Glass terminal theme.** Glass across the whole window,
   terminal included, like zorite's Glass skin; pick both together. Any
   terminal theme can now make its background translucent with an
