@@ -293,7 +293,6 @@ pub struct GridElement {
     /// (the `Element` impl needs `'static`).
     font_size_px: f32,
     default_fg: Rgb,
-    default_bg: Rgb,
     /// When `true`, paint a brief translucent overlay across the
     /// whole grid bounds — visual bell. Caller (TerminalView)
     /// computes this against a wall-clock deadline and passes the
@@ -426,7 +425,6 @@ impl GridElement {
             cell_h_px: grid.cell_h_px,
             font_size_px: grid.font_size_px,
             default_fg: grid.default_fg,
-            default_bg: grid.grid_bg,
             bell_flash,
             bounds_sink,
         }
@@ -495,11 +493,8 @@ impl Element for GridElement {
         let cell_w = px(self.cell_w_px);
         let cell_h = px(self.cell_h_px);
 
-        // 1. Whole-grid background. One quad covering the layout
-        //    bounds — same as wrapping the element in `.bg(...)`,
-        //    but we own the paint order so we know the bg goes in
-        //    *before* per-cell rects + text.
-        window.paint_quad(fill(bounds, rgb(pack(self.default_bg))));
+        // 1. No whole-grid background here: the terminal view's div
+        //    paints it (with the theme's alpha) before this element.
 
         // 2. Per-cell bg rectangles. Only emitted for cells whose
         //    bg differs from the grid bg (selection highlight,
@@ -582,7 +577,7 @@ impl Element for GridElement {
             window.paint_quad(fill(bounds, rgba(0xffffff4d)));
         }
 
-        // Suppress the `default_fg` / `default_bg` "never read"
+        // Suppress the `default_fg` "never read"
         // warnings until we wire them into per-row default fg
         // resolution (currently each text run carries its own).
         let _ = self.default_fg;

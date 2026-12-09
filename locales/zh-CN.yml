@@ -13,6 +13,11 @@ terminal:
     paste: 粘贴
     select_all: 全选
     clear: 清除
+    save_output: "保存输出…"
+  find:
+    placeholder: 查找
+    none: 无结果
+    count: "%{current} / %{total}"
   paste_confirm:
     title: "粘贴多行？"
     body: "即将向终端粘贴 %{count} 行。"
@@ -27,6 +32,8 @@ chrome:
   send_break: "发送 Break"
   send_hex: "发送十六进制…"
   send_file: "发送文件…"
+  find: "查找…"
+  save_output: "保存输出…"
   move_to_new_window: 移动到新窗口
   more_actions: 更多操作
   session_suspended_title: 会话已挂起
@@ -67,6 +74,8 @@ chrome:
   settings_tooltip: 设置
 
 app:
+  output_saved: "输出已保存到 %{path}"
+  save_output_failed: "无法保存输出：%{error}"
   about_title: "关于 Baudrun"
   auto_reconnect_gave_up: "自动重连到 %{port} 在尝试 15 次后放弃"
   break_failed: "无法发送 Break：%{error}"

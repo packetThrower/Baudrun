@@ -15,9 +15,27 @@ final stable entry at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Find in scrollback.** ⌘F (Ctrl+Shift+F on Windows and Linux) opens a
+  find bar over the terminal: matches highlight as you type, Enter steps to
+  older output and Shift+Enter back, Esc closes. Also in Edit → Find…, the
+  session's ⋯ menu (with its shortcut), and rebindable in Settings →
+  Shortcuts.
+- **Save Output…** writes the scrollback and screen to a text file you pick,
+  named after the profile and the time. In the session's ⋯ menu, the
+  terminal's right-click menu and File → Save Output….
+- **Glass skin and Glass terminal theme.** Glass across the whole window,
+  terminal included, like zorite's Glass skin; pick both together. Any
+  terminal theme can now make its background translucent with an
+  `#rrggbbaa` value; under skins without glass it's drawn solid.
+
 ### Changed
 
-- **Moved to GPUI Kit 0.10.0** (gpui-pre 0.3.12), in step with the other
+- **Ctrl+C sends the interrupt when nothing is selected** (Windows / Linux).
+  With text selected it still copies, then clears the selection; with
+  nothing selected it sends 0x03 to the device, as in Windows Terminal.
+- **Moved to GPUI Kit 0.13.0** (gpui-pre 0.3.16), in step with the other
   packetThrower apps.
 
 ## [0.17.1] — 2026-11-13

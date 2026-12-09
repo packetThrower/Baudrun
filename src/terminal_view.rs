@@ -36,19 +36,21 @@ use alacritty_terminal::{
     vte::ansi::Processor,
 };
 use gpui::{
-    black, div, font, prelude::*, px, relative, rgb, rgba, App, Bounds, ClipboardItem, Context,
-    Entity, FocusHandle, Focusable, IntoElement, KeyDownEvent, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point as PixelPoint, Render, ScrollDelta,
-    ScrollEvent, Task, TextRun, Window,
+    black, div, font, prelude::*, px, relative, rgba, App, Bounds, ClipboardItem, Context, Entity,
+    FocusHandle, Focusable, IntoElement, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point as PixelPoint, Render, ScrollDelta, ScrollEvent,
+    Subscription, Task, TextRun, Window,
 };
 use gpui_kit::component::{
+    button::{Button, ButtonVariants},
+    input::{Input, InputEvent, InputState},
     menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
-    WindowExt,
+    IconName, Sizable, WindowExt,
 };
 
-use crate::actions::TerminalTab;
+use crate::actions::{SaveOutput, TerminalTab};
 use crate::term_bridge::{
-    make_term, mirror_to_grid, Dims, ListenerState, Palette, TerminalListener,
+    make_term, mirror_to_grid, Dims, Find, ListenerState, Palette, TerminalListener,
 };
 use crate::terminal_grid::{pack, TerminalGrid};
 
@@ -320,6 +322,10 @@ pub struct TerminalView {
     /// Hex view was switched on with the cursor mid-line: emit a
     /// line break before its first row.
     pending_newline: bool,
+    /// Find-in-scrollback matches, painted by `mirror_to_grid`.
+    find: Find,
+    /// The find bar's query field while the bar is open (⌘F).
+    find_bar: Option<(Entity<InputState>, Subscription)>,
 }
 
 impl TerminalView {
@@ -337,7 +343,7 @@ impl TerminalView {
         // (and cursor-less) until the first `feed_bytes` call —
         // i.e. you don't see where you're about to type until you
         // type something, which defeats the cursor's purpose.
-        mirror_to_grid(&term, &mut grid, &palette, true);
+        mirror_to_grid(&term, &mut grid, &palette, true, &Find::default());
 
         // Periodic blink task: every `BLINK_INTERVAL`, flip the
         // cursor's visible phase and notify so the renderer
@@ -377,6 +383,7 @@ impl TerminalView {
                             &mut this.grid,
                             &this.palette,
                             this.cursor_blink_phase,
+                            &this.find,
                         );
                         cx.notify();
                     })
@@ -418,6 +425,8 @@ impl TerminalView {
             session_bytes: Vec::new(),
             replaying: false,
             pending_newline: false,
+            find: Find::default(),
+            find_bar: None,
         }
     }
 
@@ -551,6 +560,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -573,6 +583,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -769,6 +780,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1017,11 +1029,13 @@ impl TerminalView {
             })
             .detach();
         }
+        self.refresh_find(cx);
         mirror_to_grid(
             &self.term,
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1124,6 +1138,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1207,6 +1222,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1246,6 +1262,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1282,6 +1299,12 @@ impl TerminalView {
         .item(item(t!("terminal.menu.clear"), |this, _, cx| {
             this.clear_screen(cx)
         }))
+        // The save runs in AppView (file prompt + status bar), so the
+        // terminal hands it over as an action.
+        .item(
+            PopupMenuItem::new(t!("terminal.menu.save_output"))
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(SaveOutput), cx)),
+        )
     }
 
     fn handle_mouse_up(
@@ -1370,6 +1393,37 @@ impl TerminalView {
         }
     }
 
+    /// Ctrl+C while Copy is bound to it: copy the selection and clear it
+    /// (so the next Ctrl+C interrupts), or with nothing selected send ETX
+    /// (0x03) to the device, like Windows Terminal.
+    pub fn copy_or_interrupt(&mut self, cx: &mut Context<Self>) {
+        if self
+            .term
+            .selection_to_string()
+            .is_some_and(|t| !t.is_empty())
+        {
+            self.copy_selection(cx);
+            self.term.selection = None;
+            self.remirror(cx);
+        } else {
+            self.write_to_device(vec![0x03], cx);
+        }
+    }
+
+    /// Scrollback + screen as plain text, trailing blank lines dropped —
+    /// what "Save Output…" writes.
+    pub fn scrollback_text(&self) -> String {
+        let start = GridPoint::new(self.term.topmost_line(), Column(0));
+        let end = GridPoint::new(self.term.bottommost_line(), self.term.last_column());
+        let mut text = self
+            .term
+            .bounds_to_string(start, end)
+            .trim_end()
+            .to_string();
+        text.push('\n');
+        text
+    }
+
     /// Build a selection that spans every cell from the top of
     /// the scrollback buffer to the bottom-right of the visible
     /// viewport. Mirrors the standard "Select All" semantics in
@@ -1393,6 +1447,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
         cx.notify();
     }
@@ -1567,6 +1622,7 @@ impl TerminalView {
             cols: new_cols,
         });
         self.grid.resize(new_rows, new_cols);
+        self.refresh_find(cx);
         // Re-mirror so the freshly-resized grid reflects whatever
         // alacritty did to its own cells (cursor reposition,
         // scrollback rotation). No `cx.notify()` — we're called
@@ -1577,6 +1633,7 @@ impl TerminalView {
             &mut self.grid,
             &self.palette,
             self.cursor_blink_phase,
+            &self.find,
         );
     }
 
@@ -1640,6 +1697,7 @@ impl TerminalView {
                 &mut self.grid,
                 &self.palette,
                 self.cursor_blink_phase,
+                &self.find,
             );
             cx.notify();
         }
@@ -1669,6 +1727,185 @@ impl TerminalView {
     }
 }
 
+impl TerminalView {
+    /// Open the find bar (or focus it if it's already open).
+    pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = match &self.find_bar {
+            Some((input, _)) => input.clone(),
+            None => {
+                let input = cx.new(|cx| {
+                    InputState::new(window, cx).placeholder(t!("terminal.find.placeholder"))
+                });
+                let sub = cx.subscribe_in(&input, window, |this, input, event, _window, cx| {
+                    match event {
+                        InputEvent::Change => {
+                            let query = input.read(cx).value();
+                            this.find.matches = Find::search(&this.term, &query);
+                            // Start at the newest match: the output you just saw.
+                            this.find.current = this.find.matches.len().checked_sub(1);
+                            this.show_current_match(cx);
+                        }
+                        // Enter walks up into older output, Shift+Enter back down.
+                        InputEvent::PressEnter { shift, .. } => this.step_find(!*shift, cx),
+                        _ => {}
+                    }
+                });
+                self.find_bar = Some((input.clone(), sub));
+                input
+            }
+        };
+        input.update(cx, |state, cx| state.focus(window, cx));
+        cx.notify();
+    }
+
+    pub fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.find_bar = None;
+        self.find = Find::default();
+        self.remirror(cx);
+        self.focus_handle.focus(window, cx);
+    }
+
+    /// Move to the previous (`older`) or next match, wrapping around.
+    fn step_find(&mut self, older: bool, cx: &mut Context<Self>) {
+        let n = self.find.matches.len();
+        if n == 0 {
+            return;
+        }
+        let i = self.find.current.unwrap_or(0);
+        self.find.current = Some(if older { (i + n - 1) % n } else { (i + 1) % n });
+        self.show_current_match(cx);
+    }
+
+    /// Scroll the current match into view (centred) if it's off screen.
+    fn show_current_match(&mut self, cx: &mut Context<Self>) {
+        if let Some(m) = self.find.current.map(|i| self.find.matches[i].clone()) {
+            let line = m.start().line.0;
+            let rows = self.term.screen_lines() as i32;
+            let offset = self.term.grid().display_offset() as i32;
+            if line < -offset || line >= rows - offset {
+                let target = (rows / 2 - line).clamp(0, self.term.history_size() as i32);
+                self.term.scroll_display(Scroll::Delta(target - offset));
+            }
+        }
+        self.remirror(cx);
+    }
+
+    /// New output or a resize moved the text: search again, keeping the
+    /// current match's position in the list.
+    fn refresh_find(&mut self, cx: &App) {
+        if let Some((input, _)) = &self.find_bar {
+            let query = input.read(cx).value();
+            self.find.matches = Find::search(&self.term, &query);
+            let last = self.find.matches.len().checked_sub(1);
+            self.find.current = self.find.current.zip(last).map(|(i, last)| i.min(last));
+        }
+    }
+
+    fn remirror(&mut self, cx: &mut Context<Self>) {
+        mirror_to_grid(
+            &self.term,
+            &mut self.grid,
+            &self.palette,
+            self.cursor_blink_phase,
+            &self.find,
+        );
+        cx.notify();
+    }
+
+    /// The find bar: query field, "n of m", previous / next, close.
+    fn find_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (input, _) = self.find_bar.as_ref()?;
+        let count = match (self.find.current, self.find.matches.len()) {
+            (_, 0) if input.read(cx).value().is_empty() => String::new(),
+            (_, 0) => t!("terminal.find.none").to_string(),
+            (Some(i), n) => t!("terminal.find.count", current = i + 1, total = n).to_string(),
+            (None, n) => n.to_string(),
+        };
+        // Skin colours, like the session header's controls; Kit's theme
+        // maps `background` to the popover slot, which reads as a grey box.
+        let s = *cx.global::<crate::skin_tokens::SkinTokens>();
+        Some(
+            div()
+                .absolute()
+                .top(px(GRID_PADDING_PX))
+                .right(px(GRID_PADDING_PX + SCROLLBAR_WIDTH_PX + 8.0))
+                .flex()
+                .items_center()
+                .gap_1()
+                .p_1()
+                .rounded(px(s.radius_md))
+                .border_1()
+                .border_color(rgba(s.border_subtle))
+                // `--bg-main` is translucent in several skins: lay it over
+                // the terminal background, made (nearly) opaque so the text
+                // under the bar doesn't show through. A clear (Glass)
+                // terminal uses the window's glass tint instead, so the bar
+                // keeps the blur's colour.
+                .bg(rgba(if self.palette.bg_alpha < 0xff {
+                    s.bg_window & !0xff | (s.bg_window & 0xff).max(0xeb)
+                } else {
+                    pack(self.palette.bg) << 8 | 0xff
+                }))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(s.radius_md))
+                        .bg(rgba(s.bg_main)),
+                )
+                // Clicks on the bar stop here instead of selecting the
+                // terminal text behind it.
+                .occlude()
+                .text_color(rgba(s.fg_primary))
+                // Esc closes the bar from the query field.
+                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                    if ev.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close_find(window, cx);
+                    }
+                }))
+                .child(
+                    div()
+                        .w(px(200.0))
+                        .px_2()
+                        .rounded(px(s.radius_sm))
+                        .border_1()
+                        .border_color(rgba(s.input_border_idle))
+                        .bg(rgba(s.bg_input))
+                        .child(Input::new(input).small().appearance(false)),
+                )
+                .child(
+                    div()
+                        .min_w(px(56.0))
+                        .text_xs()
+                        .text_color(rgba(s.fg_secondary))
+                        .child(count),
+                )
+                .child(
+                    Button::new("find-older")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ChevronUp)
+                        .on_click(cx.listener(|this, _, _, cx| this.step_find(true, cx))),
+                )
+                .child(
+                    Button::new("find-newer")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ChevronDown)
+                        .on_click(cx.listener(|this, _, _, cx| this.step_find(false, cx))),
+                )
+                .child(
+                    Button::new("find-close")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Close)
+                        .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
+                ),
+        )
+    }
+}
+
 impl Focusable for TerminalView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
@@ -1691,72 +1928,85 @@ impl Render for TerminalView {
         // gpui default — and you can see whatever's behind the
         // window.
         let indicator = self.scroll_indicator();
+        // The find bar sits beside the terminal div, not inside it, so
+        // typing in it never reaches the terminal's key handling.
+        let find_bar = self.find_bar(cx);
         div()
             .size_full()
-            // The grid's intrinsic size (rows × cell_h) is computed
-            // from the full window viewport, but our actual render
-            // area is smaller once chrome (sidebar, session header,
-            // status bar) takes its share. Without `overflow_hidden`
-            // the bottom row(s) of the grid leak past the terminal
-            // pane and bleed into the status bar. Real fix is to
-            // teach `maybe_resize` about the actual pane bounds; for
-            // now this is the cheap visual containment.
-            .overflow_hidden()
-            // `relative` so the scroll-indicator overlay below can
-            // anchor to this div with absolute positioning.
             .relative()
-            .bg(rgb(pack(self.palette.bg)))
-            .p(px(GRID_PADDING_PX))
-            // Key context — gates the `TerminalCopy`, `TerminalPaste`,
-            // and `TerminalSelectAll` KeyBindings (registered with
-            // `Some("Terminal")` in `apply_shortcut_bindings`) so
-            // they fire only when this div is in the focus chain.
-            // Stops Cmd+C from grabbing a profile-form Input's text
-            // when the user happens to have the terminal pane open
-            // in a different window.
-            .key_context("Terminal")
-            .track_focus(&self.focus_handle)
-            .on_key_down(cx.listener(Self::handle_key_down))
-            // Tab / Shift-Tab are swallowed by GPUI Kit's Root
-            // focus-traversal binding before `on_key_down` runs; the
-            // `Terminal`-context binding sends them as actions here.
-            .on_action(cx.listener(Self::handle_tab_action))
-            .on_scroll(cx.listener(Self::handle_scroll))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
-            .on_mouse_move(cx.listener(Self::handle_mouse_move))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
             .child(
-                self.grid
-                    .element(cell_w, self.bell_flash_active(), self.grid_bounds.clone()),
-            )
-            // Scroll-indicator overlay on the right edge. Mirrors
-            // alacritty's display_offset / history_size so the
-            // thumb position reflects the user's place in the
-            // scrollback. Hidden when there's no scrollback yet.
-            // The overlay carries a mouse_down handler so the user
-            // can drag the thumb (or click the empty track) to
-            // jump in the scrollback; mouse_move + mouse_up fall
-            // through to the terminal's existing handlers, which
-            // short-circuit on `scrollbar_drag = Some`.
-            .children(indicator.map(|ind| {
                 div()
-                    .absolute()
-                    .top(relative(ind.thumb_top_pct))
-                    .right_1()
-                    .w(px(SCROLLBAR_WIDTH_PX))
-                    .h(relative(ind.thumb_height_pct))
-                    .bg(rgba(SCROLLBAR_THUMB))
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(Self::handle_scrollbar_mouse_down),
-                    )
-            }))
-            .context_menu({
-                let terminal = cx.entity();
-                move |menu, _, cx| Self::context_menu(&terminal, menu, cx)
-            })
+                    .size_full()
+                    // The grid's intrinsic size (rows × cell_h) is computed
+                    // from the full window viewport, but our actual render
+                    // area is smaller once chrome (sidebar, session header,
+                    // status bar) takes its share. Without `overflow_hidden`
+                    // the bottom row(s) of the grid leak past the terminal
+                    // pane and bleed into the status bar. Real fix is to
+                    // teach `maybe_resize` about the actual pane bounds; for
+                    // now this is the cheap visual containment.
+                    .overflow_hidden()
+                    // `relative` so the scroll-indicator overlay below can
+                    // anchor to this div with absolute positioning.
+                    .relative()
+                    .bg(rgba(
+                        pack(self.palette.bg) << 8 | self.palette.bg_alpha as u32,
+                    ))
+                    .p(px(GRID_PADDING_PX))
+                    // Key context — gates the `TerminalCopy`, `TerminalPaste`,
+                    // and `TerminalSelectAll` KeyBindings (registered with
+                    // `Some("Terminal")` in `apply_shortcut_bindings`) so
+                    // they fire only when this div is in the focus chain.
+                    // Stops Cmd+C from grabbing a profile-form Input's text
+                    // when the user happens to have the terminal pane open
+                    // in a different window.
+                    .key_context("Terminal")
+                    .track_focus(&self.focus_handle)
+                    .on_key_down(cx.listener(Self::handle_key_down))
+                    // Tab / Shift-Tab are swallowed by GPUI Kit's Root
+                    // focus-traversal binding before `on_key_down` runs; the
+                    // `Terminal`-context binding sends them as actions here.
+                    .on_action(cx.listener(Self::handle_tab_action))
+                    .on_scroll(cx.listener(Self::handle_scroll))
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
+                    .on_mouse_move(cx.listener(Self::handle_mouse_move))
+                    .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
+                    .child(self.grid.element(
+                        cell_w,
+                        self.bell_flash_active(),
+                        self.grid_bounds.clone(),
+                    ))
+                    // Scroll-indicator overlay on the right edge. Mirrors
+                    // alacritty's display_offset / history_size so the
+                    // thumb position reflects the user's place in the
+                    // scrollback. Hidden when there's no scrollback yet.
+                    // The overlay carries a mouse_down handler so the user
+                    // can drag the thumb (or click the empty track) to
+                    // jump in the scrollback; mouse_move + mouse_up fall
+                    // through to the terminal's existing handlers, which
+                    // short-circuit on `scrollbar_drag = Some`.
+                    .children(indicator.map(|ind| {
+                        div()
+                            .absolute()
+                            .top(relative(ind.thumb_top_pct))
+                            .right_1()
+                            .w(px(SCROLLBAR_WIDTH_PX))
+                            .h(relative(ind.thumb_height_pct))
+                            .bg(rgba(SCROLLBAR_THUMB))
+                            .rounded_sm()
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(Self::handle_scrollbar_mouse_down),
+                            )
+                    }))
+                    .context_menu({
+                        let terminal = cx.entity();
+                        move |menu, _, cx| Self::context_menu(&terminal, menu, cx)
+                    }),
+            )
+            // After the terminal div so it paints on top and gets the clicks.
+            .children(find_bar)
     }
 }
 

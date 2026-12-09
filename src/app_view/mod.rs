@@ -1062,7 +1062,13 @@ impl AppView {
     /// global change applies live unless an override is shadowing
     /// it).
     fn apply_palette(&mut self, cx: &mut Context<Self>) {
-        let palette = self.compute_palette(cx);
+        let mut palette = self.compute_palette(cx);
+        // A see-through terminal theme (Glass) only makes sense over a
+        // blurred skin; elsewhere the skin's own colours showed through
+        // behind text meant for a dark background. Paint it solid there.
+        if !cx.global::<SkinTokens>().window_blur {
+            palette.bg_alpha = 0xff;
+        }
         self.terminal
             .update(cx, |term, cx| term.set_palette(palette, cx));
     }
@@ -3103,9 +3109,26 @@ impl AppView {
     /// clipboard. Routed from the global `TerminalCopy` action
     /// (Cmd+C / Ctrl+C / Ctrl+Shift+C — see `apply_shortcut_bindings`)
     /// and from the terminal's right-click context menu.
+    /// When Copy is bound to plain Ctrl+C (the Windows / Linux default),
+    /// it's selection-aware: with nothing selected it sends the interrupt.
     pub(crate) fn shortcut_terminal_copy(&mut self, cx: &mut Context<Self>) {
+        let overrides = self
+            .settings_bus
+            .read(cx)
+            .current()
+            .shortcuts
+            .clone()
+            .unwrap_or_default();
+        let ctrl_c = crate::settings_view::effective_shortcut("copy", &overrides)
+            .eq_ignore_ascii_case("Control+C");
         let terminal = self.terminal.clone();
-        terminal.update(cx, |t, cx| t.copy_selection(cx));
+        terminal.update(cx, |t, cx| {
+            if ctrl_c {
+                t.copy_or_interrupt(cx)
+            } else {
+                t.copy_selection(cx)
+            }
+        });
     }
 
     /// Paste the system clipboard into the terminal. Routed from
@@ -3122,6 +3145,63 @@ impl AppView {
     pub(crate) fn shortcut_terminal_select_all(&mut self, cx: &mut Context<Self>) {
         let terminal = self.terminal.clone();
         terminal.update(cx, |t, cx| t.select_all(cx));
+    }
+
+    /// Save the scrollback + screen to a text file the user picks
+    /// (Downloads by default, named after the profile and the time).
+    pub(crate) fn save_output(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.terminal.read(cx).scrollback_text();
+        let profile = self
+            .connected_profile_id
+            .as_deref()
+            .and_then(|id| self.profile_store.get(id))
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| "baudrun".into());
+        let safe: String = profile
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let name = format!(
+            "{safe}-{}.txt",
+            chrono::Local::now().format("%Y%m%d-%H%M%S")
+        );
+        let dir = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_default();
+        let picked = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = picked.await else {
+                return;
+            };
+            let result = std::fs::write(&path, text);
+            this.update(cx, |this, cx| match result {
+                Ok(()) => this.log_event(
+                    t!("app.output_saved", path = path.display()),
+                    LogSeverity::Info,
+                    cx,
+                ),
+                Err(err) => this.log_event(
+                    t!("app.save_output_failed", error = err),
+                    LogSeverity::Error,
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Open the terminal's find bar. Routed from the global
+    /// `TerminalFind` action (Cmd+F / Ctrl+Shift+F).
+    pub(crate) fn shortcut_terminal_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let terminal = self.terminal.clone();
+        terminal.update(cx, |t, cx| t.open_find(window, cx));
     }
 
     /// Open the form for a fresh profile. Same entry point as the
@@ -3472,6 +3552,7 @@ impl Render for AppView {
                             reconnecting,
                             self.dtr_asserted,
                             self.rts_asserted,
+                            self.terminal.read(cx).focus_handle().clone(),
                             cx,
                         ))
                         .child(div().flex_1().min_h_0().child(terminal))

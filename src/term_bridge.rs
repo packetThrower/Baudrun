@@ -36,8 +36,10 @@ use std::time::Instant;
 use alacritty_terminal::{
     event::{Event, EventListener},
     grid::Dimensions,
+    index::{Column, Direction, Point},
     term::{
         cell::{Cell as TermCell, Flags as TermFlags},
+        search::{Match, RegexIter, RegexSearch},
         Config, Term,
     },
     vte::ansi::{Color, CursorShape, NamedColor, Processor, Rgb},
@@ -114,6 +116,10 @@ impl Dimensions for Dims {
 pub struct Palette {
     pub fg: Rgb,
     pub bg: Rgb,
+    /// The background's alpha, from a theme's `#rrggbbaa` background
+    /// (opaque otherwise). Below 255 the terminal shows what's behind
+    /// it — the Glass skin's blur.
+    pub bg_alpha: u8,
     pub cursor: Rgb,
     /// Background fill painted behind selected cells. Sourced from
     /// the theme's `selection` field (see `from_theme`).
@@ -155,6 +161,7 @@ impl Palette {
         Palette {
             fg: rgb(0xe4, 0xe4, 0xe7),
             bg: rgb(0x0b, 0x0b, 0x0d),
+            bg_alpha: 0xff,
             cursor: rgb(0xe4, 0xe4, 0xe7),
             // The pre-theming default — the muted blue-grey that
             // used to live in `terminal_grid::SELECTION_BG`.
@@ -190,6 +197,12 @@ impl Palette {
         Palette {
             fg: pick(&theme.foreground, fb.fg),
             bg: pick(&theme.background, fb.bg),
+            bg_alpha: theme
+                .background
+                .strip_prefix('#')
+                .filter(|h| h.len() == 8)
+                .and_then(|h| u8::from_str_radix(&h[6..], 16).ok())
+                .unwrap_or(0xff),
             cursor: pick(&theme.cursor, fb.cursor),
             selection: pick(&theme.selection, fb.selection),
             // `selectionForeground` is optional in the theme
@@ -217,7 +230,8 @@ impl Palette {
     }
 }
 
-/// Parse `#rrggbb` / `#rrggbbaa` (alpha discarded) → `Rgb`. Returns
+/// Parse `#rrggbb` / `#rrggbbaa` (alpha discarded; only the
+/// background keeps it, as `Palette::bg_alpha`) → `Rgb`. Returns
 /// `None` for anything that doesn't start with `#` or whose hex
 /// digits don't parse — caller picks the fallback colour.
 fn parse_hex_rgb(s: &str) -> Option<Rgb> {
@@ -354,6 +368,34 @@ pub fn make_term(
     (term, Processor::new(), state)
 }
 
+/// Find-in-scrollback results: every match of the find bar's query
+/// across scrollback + screen, oldest first, and the one the bar is on.
+/// Empty while the bar is closed.
+#[derive(Default)]
+pub struct Find {
+    pub matches: Vec<Match>,
+    pub current: Option<usize>,
+}
+
+impl Find {
+    /// Every match of `query` (a literal; smart case — lower-case
+    /// queries ignore case) from the top of scrollback to the bottom of
+    /// the screen.
+    // ponytail: a full rescan per call — fine for 10k-line scrollback;
+    // search only the new lines if huge buffers make output lag.
+    pub fn search(term: &Term<TerminalListener>, query: &str) -> Vec<Match> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let Ok(mut regex) = RegexSearch::new(&regex::escape(query)) else {
+            return Vec::new();
+        };
+        let start = Point::new(term.topmost_line(), Column(0));
+        let end = Point::new(term.bottommost_line(), term.last_column());
+        RegexIter::new(start, end, Direction::Right, term, &mut regex).collect()
+    }
+}
+
 /// Walk the Term's display grid and write every cell into the
 /// render-side `TerminalGrid`. Resolves each cell's abstract
 /// foreground / background colors via `resolve()`. The cursor's
@@ -366,6 +408,7 @@ pub fn mirror_to_grid(
     out: &mut TerminalGrid,
     palette: &Palette,
     show_cursor: bool,
+    find: &Find,
 ) {
     let content = term.renderable_content();
     // When the user has scrolled into history, `display_iter()`
@@ -383,6 +426,18 @@ pub fn mirror_to_grid(
     let cursor_display_row = content.cursor.point.line.0 + display_offset;
     let cursor_col = content.cursor.point.column.0;
     let selection = content.selection;
+    // Find matches on screen, each with whether it's the current one.
+    let (top, bottom) = (
+        -display_offset,
+        term.screen_lines() as i32 - 1 - display_offset,
+    );
+    let found: Vec<(&Match, bool)> = find
+        .matches
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.end().line.0 >= top && m.start().line.0 <= bottom)
+        .map(|(i, m)| (m, find.current == Some(i)))
+        .collect();
 
     for indexed in content.display_iter {
         let row_signed = indexed.point.line.0 + display_offset;
@@ -424,6 +479,15 @@ pub fn mirror_to_grid(
         // to fall inside an active selection.
         if is_cursor {
             std::mem::swap(&mut fg, &mut bg);
+        } else if let Some(&(_, current)) = found.iter().find(|(m, _)| m.contains(&indexed.point)) {
+            // The current match stands out in the theme's yellow; the
+            // others take the selection colour.
+            if current {
+                bg = palette.yellow;
+                fg = palette.bg;
+            } else {
+                bg = palette.selection;
+            }
         } else if is_selected {
             // Selection background is theme-driven (`palette.selection`).
             // `selection_fg` recolours the text only when the theme
@@ -459,6 +523,23 @@ pub fn mirror_to_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_searches_scrollback_with_smart_case() {
+        let (mut term, mut processor, _) = make_term(4, 20, 100);
+        // Ten lines on a four-row screen: the first matches end up in
+        // scrollback.
+        for i in 0..10 {
+            processor.advance(&mut term, format!("line {i} Show run\r\n").as_bytes());
+        }
+        assert_eq!(Find::search(&term, "show run").len(), 10);
+        assert!(Find::search(&term, "show run")[0].start().line.0 < 0);
+        assert_eq!(Find::search(&term, "Show").len(), 10);
+        assert!(Find::search(&term, "SHOW").is_empty());
+        // Regex characters are literal.
+        assert!(Find::search(&term, "line .").is_empty());
+        assert!(Find::search(&term, "").is_empty());
+    }
 
     // `indexed_to_rgb` is the 256-colour resolver: 0..16 are the
     // named ANSI slots (theme-driven), 16..232 the 6×6×6 cube,

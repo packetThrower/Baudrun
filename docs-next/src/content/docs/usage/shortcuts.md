@@ -35,18 +35,23 @@ way you'd expect; the terminal binding doesn't shadow it.
 | Copy selection | `⌘C` | `Ctrl+C` |
 | Paste | `⌘V` | `Ctrl+V` |
 | Select all (full scrollback + viewport) | `⌘A` | `Ctrl+A` |
+| Find in scrollback | `⌘F` | `Ctrl+Shift+F` |
 
-The right-click context menu on the terminal grid offers the same
-three actions plus **Clear**, with **Copy** greyed when there's no
+**Find** opens a bar over the terminal. Matches highlight as you type
+(all-lower-case queries ignore case); **Enter** steps to older output,
+**Shift+Enter** back down, **Esc** closes it. Plain `Ctrl+F` stays on the
+wire — it's forward-character on Cisco IOS and most shells.
+
+The right-click context menu on the terminal grid offers Copy, Paste
+and Select all plus **Clear**, with **Copy** greyed when there's no
 selection.
 
-:::caution
-On Windows / Linux, the default `Ctrl+C` for Copy hijacks the wire's
-traditional 0x03 / ETX byte. Network engineers who need that byte
-to interrupt a remote process can rebind Copy to `Ctrl+Shift+C` in
-**Settings → Shortcuts** to free `Ctrl+C` back to the wire. A
-"selection-aware" mode (copies when there's a selection, sends
-interrupt otherwise) is on the near-term roadmap.
+:::note
+On Windows / Linux, `Ctrl+C` is selection-aware: with text selected it
+copies (and clears the selection); with nothing selected it sends the
+wire's 0x03 / ETX byte to interrupt the device, as in Windows Terminal.
+Rebind Copy to `Ctrl+Shift+C` in **Settings → Shortcuts** to keep
+`Ctrl+C` for the wire only.
 :::
 
 ## Session bindings

@@ -555,7 +555,7 @@ impl SkinTokens {
         let shell_bg_raw = raw_var("--shell-bg");
         let shell_solid = shell_bg_raw.and_then(|s| parse_shell_color(s));
         let shell_gradient = shell_bg_raw.and_then(|s| parse_shell_gradient(s));
-        Self {
+        let mut tokens = Self {
             // `--bg-window` first (most skins ship a solid here),
             // then fall back to `--shell-bg` (macOS-26 + Baudrun
             // ship a gradient there — flattened to its first stop
@@ -654,7 +654,15 @@ impl SkinTokens {
                 // declares the var, which lets us distinguish
                 // "not set" (preserve default) from "set to none".
                 .unwrap_or(PanelBorder::Solid(1.0, fb.border_subtle)),
+        };
+        // Where nothing blurs behind the window (see `os_blurs`), the glass
+        // would be plain see-through, the desktop's text legible behind ours:
+        // thicken the shell until it reads as a tint (zorite does the same).
+        if tokens.window_blur && !os_blurs() {
+            let a = tokens.bg_window & 0xff;
+            tokens.bg_window = tokens.bg_window & !0xff | (a + (0xff - a) * 85 / 100);
         }
+        tokens
     }
 }
 
@@ -794,6 +802,19 @@ fn parse_rgb_args(inner: &str) -> Option<u32> {
     let g: u8 = parts[1].parse().ok()?;
     let b: u8 = parts[2].parse().ok()?;
     Some(pack(r, g, b, 0xFF))
+}
+
+/// Whether the OS blurs behind a translucent window. gpui asks for it on
+/// macOS and Windows; on Linux only KDE's compositor offers it (GNOME, X11
+/// and most others draw a translucent window plainly see-through).
+fn os_blurs() -> bool {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    return true;
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let var = |k: &str| std::env::var(k).unwrap_or_default().to_uppercase();
+        var("XDG_SESSION_TYPE") == "WAYLAND" && var("XDG_CURRENT_DESKTOP").contains("KDE")
+    }
 }
 
 const fn pack(r: u8, g: u8, b: u8, a: u8) -> u32 {
