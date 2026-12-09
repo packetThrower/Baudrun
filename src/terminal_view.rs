@@ -48,7 +48,7 @@ use gpui_kit::component::{
     IconName, Sizable, WindowExt,
 };
 
-use crate::actions::TerminalTab;
+use crate::actions::{SaveOutput, TerminalTab};
 use crate::term_bridge::{
     make_term, mirror_to_grid, Dims, Find, ListenerState, Palette, TerminalListener,
 };
@@ -1299,6 +1299,12 @@ impl TerminalView {
         .item(item(t!("terminal.menu.clear"), |this, _, cx| {
             this.clear_screen(cx)
         }))
+        // The save runs in AppView (file prompt + status bar), so the
+        // terminal hands it over as an action.
+        .item(
+            PopupMenuItem::new(t!("terminal.menu.save_output"))
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(SaveOutput), cx)),
+        )
     }
 
     fn handle_mouse_up(
@@ -1385,6 +1391,20 @@ impl TerminalView {
         if let Some(text) = self.term.selection_to_string().filter(|s| !s.is_empty()) {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
+    }
+
+    /// Scrollback + screen as plain text, trailing blank lines dropped —
+    /// what "Save Output…" writes.
+    pub fn scrollback_text(&self) -> String {
+        let start = GridPoint::new(self.term.topmost_line(), Column(0));
+        let end = GridPoint::new(self.term.bottommost_line(), self.term.last_column());
+        let mut text = self
+            .term
+            .bounds_to_string(start, end)
+            .trim_end()
+            .to_string();
+        text.push('\n');
+        text
     }
 
     /// Build a selection that spans every cell from the top of

@@ -24,6 +24,7 @@ terminal:
     paste: Paste
     select_all: Select All
     clear: Clear
+    save_output: "Save Output…"
   find:
     placeholder: Find
     none: No results
@@ -42,6 +43,8 @@ chrome:
   send_break: Send Break
   send_hex: "Send Hex…"
   send_file: "Send File…"
+  find: "Find…"
+  save_output: "Save Output…"
   move_to_new_window: Move to New Window
   more_actions: More actions
   session_suspended_title: Session suspended
@@ -82,6 +85,8 @@ chrome:
   settings_tooltip: Settings
 
 app:
+  output_saved: "Saved output to %{path}"
+  save_output_failed: "Couldn't save output: %{error}"
   about_title: About Baudrun
   auto_reconnect_gave_up: "Auto-reconnect to %{port} gave up after 15 attempts"
   break_failed: "Couldn't send break: %{error}"

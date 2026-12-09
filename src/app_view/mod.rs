@@ -3130,6 +3130,56 @@ impl AppView {
         terminal.update(cx, |t, cx| t.select_all(cx));
     }
 
+    /// Save the scrollback + screen to a text file the user picks
+    /// (Downloads by default, named after the profile and the time).
+    pub(crate) fn save_output(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.terminal.read(cx).scrollback_text();
+        let profile = self
+            .connected_profile_id
+            .as_deref()
+            .and_then(|id| self.profile_store.get(id))
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| "baudrun".into());
+        let safe: String = profile
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let name = format!(
+            "{safe}-{}.txt",
+            chrono::Local::now().format("%Y%m%d-%H%M%S")
+        );
+        let dir = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_default();
+        let picked = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = picked.await else {
+                return;
+            };
+            let result = std::fs::write(&path, text);
+            this.update(cx, |this, cx| match result {
+                Ok(()) => this.log_event(
+                    t!("app.output_saved", path = path.display()),
+                    LogSeverity::Info,
+                    cx,
+                ),
+                Err(err) => this.log_event(
+                    t!("app.save_output_failed", error = err),
+                    LogSeverity::Error,
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Open the terminal's find bar. Routed from the global
     /// `TerminalFind` action (Cmd+F / Ctrl+Shift+F).
     pub(crate) fn shortcut_terminal_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -3485,6 +3535,7 @@ impl Render for AppView {
                             reconnecting,
                             self.dtr_asserted,
                             self.rts_asserted,
+                            self.terminal.read(cx).focus_handle().clone(),
                             cx,
                         ))
                         .child(div().flex_1().min_h_0().child(terminal))
