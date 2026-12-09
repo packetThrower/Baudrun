@@ -1062,7 +1062,13 @@ impl AppView {
     /// global change applies live unless an override is shadowing
     /// it).
     fn apply_palette(&mut self, cx: &mut Context<Self>) {
-        let palette = self.compute_palette(cx);
+        let mut palette = self.compute_palette(cx);
+        // A see-through terminal theme (Glass) only makes sense over a
+        // blurred skin; elsewhere the skin's own colours showed through
+        // behind text meant for a dark background. Paint it solid there.
+        if !cx.global::<SkinTokens>().window_blur {
+            palette.bg_alpha = 0xff;
+        }
         self.terminal
             .update(cx, |term, cx| term.set_palette(palette, cx));
     }
