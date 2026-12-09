@@ -3535,6 +3535,7 @@ impl Render for AppView {
                             reconnecting,
                             self.dtr_asserted,
                             self.rts_asserted,
+                            self.terminal.read(cx).focus_handle().clone(),
                             cx,
                         ))
                         .child(div().flex_1().min_h_0().child(terminal))

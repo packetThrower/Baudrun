@@ -335,6 +335,7 @@ pub(super) fn session_header(
     reconnecting: bool,
     dtr_asserted: bool,
     rts_asserted: bool,
+    terminal_focus: gpui::FocusHandle,
     cx: &mut Context<AppView>,
 ) -> impl IntoElement {
     let parity_letter = match profile.parity.as_str() {
@@ -436,7 +437,7 @@ pub(super) fn session_header(
                 .flex()
                 .flex_row()
                 .gap_2()
-                .child(session_overflow_button(cx))
+                .child(session_overflow_button(terminal_focus, cx))
                 .child(
                     line_pill(s, "session-dtr", "DTR", dtr_asserted)
                         .tooltip(if dtr_asserted {
@@ -834,11 +835,13 @@ pub(super) fn sidebar_icon_strip(
 // bytes, cheap to pass).
 /// `⋯` button + drop-down menu in the session header (GPUI Kit
 /// `DropdownMenu`, which owns its own open state and dismissal).
-pub(super) fn session_overflow_button(cx: &mut Context<AppView>) -> impl IntoElement {
+/// `terminal_focus`: Find is bound in the terminal's key context, so the
+/// menu dispatches it there, which also lets it show the shortcut.
+pub(super) fn session_overflow_button(
+    terminal_focus: gpui::FocusHandle,
+    cx: &mut Context<AppView>,
+) -> impl IntoElement {
     let app = cx.entity();
-    // Find is bound in the terminal's key context: dispatching it there
-    // also lets the menu show the shortcut next to the item.
-    let terminal_focus = app.read(cx).terminal.read(cx).focus_handle().clone();
     Button::new("session-overflow-btn")
         .secondary()
         .icon(IconName::Ellipsis)
