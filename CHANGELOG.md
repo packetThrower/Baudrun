@@ -32,6 +32,9 @@ final stable entry at tag time.
 
 ### Changed
 
+- **Ctrl+C sends the interrupt when nothing is selected** (Windows / Linux).
+  With text selected it still copies, then clears the selection; with
+  nothing selected it sends 0x03 to the device, as in Windows Terminal.
 - **Moved to GPUI Kit 0.13.0** (gpui-pre 0.3.16), in step with the other
   packetThrower apps.
 

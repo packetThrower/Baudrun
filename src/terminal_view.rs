@@ -1393,6 +1393,23 @@ impl TerminalView {
         }
     }
 
+    /// Ctrl+C while Copy is bound to it: copy the selection and clear it
+    /// (so the next Ctrl+C interrupts), or with nothing selected send ETX
+    /// (0x03) to the device, like Windows Terminal.
+    pub fn copy_or_interrupt(&mut self, cx: &mut Context<Self>) {
+        if self
+            .term
+            .selection_to_string()
+            .is_some_and(|t| !t.is_empty())
+        {
+            self.copy_selection(cx);
+            self.term.selection = None;
+            self.remirror(cx);
+        } else {
+            self.write_to_device(vec![0x03], cx);
+        }
+    }
+
     /// Scrollback + screen as plain text, trailing blank lines dropped —
     /// what "Save Output…" writes.
     pub fn scrollback_text(&self) -> String {

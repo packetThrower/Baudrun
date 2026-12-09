@@ -46,13 +46,12 @@ The right-click context menu on the terminal grid offers Copy, Paste
 and Select all plus **Clear**, with **Copy** greyed when there's no
 selection.
 
-:::caution
-On Windows / Linux, the default `Ctrl+C` for Copy hijacks the wire's
-traditional 0x03 / ETX byte. Network engineers who need that byte
-to interrupt a remote process can rebind Copy to `Ctrl+Shift+C` in
-**Settings → Shortcuts** to free `Ctrl+C` back to the wire. A
-"selection-aware" mode (copies when there's a selection, sends
-interrupt otherwise) is on the near-term roadmap.
+:::note
+On Windows / Linux, `Ctrl+C` is selection-aware: with text selected it
+copies (and clears the selection); with nothing selected it sends the
+wire's 0x03 / ETX byte to interrupt the device, as in Windows Terminal.
+Rebind Copy to `Ctrl+Shift+C` in **Settings → Shortcuts** to keep
+`Ctrl+C` for the wire only.
 :::
 
 ## Session bindings

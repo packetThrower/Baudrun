@@ -133,14 +133,10 @@ fn default_for_action(action: &str) -> &'static str {
         "font-increase" => "Control+=",
         "font-decrease" => "Control+-",
         "font-reset" => "Control+0",
-        // Defaults to plain Ctrl+C / Ctrl+V on Windows / Linux per
-        // the user's preference. Trades the wire's traditional
-        // 0x03 (ETX / SIGINT) -- a network engineer reaches that
-        // via Send Break or by overriding this binding to e.g.
-        // Control+Shift+C and freeing Control+C back to the wire.
-        // A "Ctrl+C is selection-aware (copies when there's a
-        // selection, sends interrupt otherwise)" toggle lives on
-        // the follow-up list.
+        // Plain Ctrl+C / Ctrl+V on Windows / Linux. Bound to Ctrl+C,
+        // Copy is selection-aware (`AppView::shortcut_terminal_copy`):
+        // it copies a selection, and with nothing selected sends the
+        // wire's 0x03 (ETX / SIGINT), like Windows Terminal.
         "copy" => "Control+C",
         "paste" => "Control+V",
         "select-all" => "Control+A",
