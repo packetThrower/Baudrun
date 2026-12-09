@@ -36,8 +36,10 @@ use std::time::Instant;
 use alacritty_terminal::{
     event::{Event, EventListener},
     grid::Dimensions,
+    index::{Column, Direction, Point},
     term::{
         cell::{Cell as TermCell, Flags as TermFlags},
+        search::{Match, RegexIter, RegexSearch},
         Config, Term,
     },
     vte::ansi::{Color, CursorShape, NamedColor, Processor, Rgb},
@@ -366,6 +368,34 @@ pub fn make_term(
     (term, Processor::new(), state)
 }
 
+/// Find-in-scrollback results: every match of the find bar's query
+/// across scrollback + screen, oldest first, and the one the bar is on.
+/// Empty while the bar is closed.
+#[derive(Default)]
+pub struct Find {
+    pub matches: Vec<Match>,
+    pub current: Option<usize>,
+}
+
+impl Find {
+    /// Every match of `query` (a literal; smart case — lower-case
+    /// queries ignore case) from the top of scrollback to the bottom of
+    /// the screen.
+    // ponytail: a full rescan per call — fine for 10k-line scrollback;
+    // search only the new lines if huge buffers make output lag.
+    pub fn search(term: &Term<TerminalListener>, query: &str) -> Vec<Match> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let Ok(mut regex) = RegexSearch::new(&regex::escape(query)) else {
+            return Vec::new();
+        };
+        let start = Point::new(term.topmost_line(), Column(0));
+        let end = Point::new(term.bottommost_line(), term.last_column());
+        RegexIter::new(start, end, Direction::Right, term, &mut regex).collect()
+    }
+}
+
 /// Walk the Term's display grid and write every cell into the
 /// render-side `TerminalGrid`. Resolves each cell's abstract
 /// foreground / background colors via `resolve()`. The cursor's
@@ -378,6 +408,7 @@ pub fn mirror_to_grid(
     out: &mut TerminalGrid,
     palette: &Palette,
     show_cursor: bool,
+    find: &Find,
 ) {
     let content = term.renderable_content();
     // When the user has scrolled into history, `display_iter()`
@@ -395,6 +426,18 @@ pub fn mirror_to_grid(
     let cursor_display_row = content.cursor.point.line.0 + display_offset;
     let cursor_col = content.cursor.point.column.0;
     let selection = content.selection;
+    // Find matches on screen, each with whether it's the current one.
+    let (top, bottom) = (
+        -display_offset,
+        term.screen_lines() as i32 - 1 - display_offset,
+    );
+    let found: Vec<(&Match, bool)> = find
+        .matches
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.end().line.0 >= top && m.start().line.0 <= bottom)
+        .map(|(i, m)| (m, find.current == Some(i)))
+        .collect();
 
     for indexed in content.display_iter {
         let row_signed = indexed.point.line.0 + display_offset;
@@ -436,6 +479,15 @@ pub fn mirror_to_grid(
         // to fall inside an active selection.
         if is_cursor {
             std::mem::swap(&mut fg, &mut bg);
+        } else if let Some(&(_, current)) = found.iter().find(|(m, _)| m.contains(&indexed.point)) {
+            // The current match stands out in the theme's yellow; the
+            // others take the selection colour.
+            if current {
+                bg = palette.yellow;
+                fg = palette.bg;
+            } else {
+                bg = palette.selection;
+            }
         } else if is_selected {
             // Selection background is theme-driven (`palette.selection`).
             // `selection_fg` recolours the text only when the theme
@@ -471,6 +523,23 @@ pub fn mirror_to_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_searches_scrollback_with_smart_case() {
+        let (mut term, mut processor, _) = make_term(4, 20, 100);
+        // Ten lines on a four-row screen: the first matches end up in
+        // scrollback.
+        for i in 0..10 {
+            processor.advance(&mut term, format!("line {i} Show run\r\n").as_bytes());
+        }
+        assert_eq!(Find::search(&term, "show run").len(), 10);
+        assert!(Find::search(&term, "show run")[0].start().line.0 < 0);
+        assert_eq!(Find::search(&term, "Show").len(), 10);
+        assert!(Find::search(&term, "SHOW").is_empty());
+        // Regex characters are literal.
+        assert!(Find::search(&term, "line .").is_empty());
+        assert!(Find::search(&term, "").is_empty());
+    }
 
     // `indexed_to_rgb` is the 256-colour resolver: 0..16 are the
     // named ANSI slots (theme-driven), 16..232 the 6×6×6 cube,

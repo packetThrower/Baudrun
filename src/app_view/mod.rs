@@ -3124,6 +3124,13 @@ impl AppView {
         terminal.update(cx, |t, cx| t.select_all(cx));
     }
 
+    /// Open the terminal's find bar. Routed from the global
+    /// `TerminalFind` action (Cmd+F / Ctrl+Shift+F).
+    pub(crate) fn shortcut_terminal_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let terminal = self.terminal.clone();
+        terminal.update(cx, |t, cx| t.open_find(window, cx));
+    }
+
     /// Open the form for a fresh profile. Same entry point as the
     /// sidebar's "+" icon (`open_editor`).
     pub(crate) fn shortcut_new_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {

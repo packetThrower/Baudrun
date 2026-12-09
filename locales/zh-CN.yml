@@ -13,6 +13,10 @@ terminal:
     paste: 粘贴
     select_all: 全选
     clear: 清除
+  find:
+    placeholder: 查找
+    none: 无结果
+    count: "%{current} / %{total}"
   paste_confirm:
     title: "粘贴多行？"
     body: "即将向终端粘贴 %{count} 行。"
