@@ -39,7 +39,7 @@ use gpui_kit::component::{
 
 use super::buttons::{line_pill, pill_button, primary_button};
 use super::{AppView, FooterEvent, LogSeverity, STATUS_DOT_PX};
-use crate::actions::TerminalFind;
+use crate::actions::{SendBreak, SendFile, TerminalFind};
 use crate::data::profiles::Profile;
 use crate::skin_tokens::SkinTokens;
 
@@ -835,8 +835,9 @@ pub(super) fn sidebar_icon_strip(
 // bytes, cheap to pass).
 /// `⋯` button + drop-down menu in the session header (GPUI Kit
 /// `DropdownMenu`, which owns its own open state and dismissal).
-/// `terminal_focus`: Find is bound in the terminal's key context, so the
-/// menu dispatches it there, which also lets it show the shortcut.
+/// Items with a shortcut (Find, Send Break, Send File) dispatch their action,
+/// so the menu shows the binding. `terminal_focus`: Find is bound in the
+/// terminal's key context, so the menu dispatches there.
 pub(super) fn session_overflow_button(
     terminal_focus: gpui::FocusHandle,
     cx: &mut Context<AppView>,
@@ -858,9 +859,9 @@ pub(super) fn session_overflow_button(
             menu.action_context(terminal_focus.clone())
                 .menu(t!("chrome.find"), Box::new(TerminalFind))
                 .separator()
-                .item(item(t!("chrome.send_break"), AppView::send_break_now))
+                .menu(t!("chrome.send_break"), Box::new(SendBreak))
                 .item(item(t!("chrome.send_hex"), AppView::open_send_hex))
-                .item(item(t!("chrome.send_file"), AppView::start_send_file))
+                .menu(t!("chrome.send_file"), Box::new(SendFile))
                 .item(item(t!("chrome.save_output"), AppView::save_output))
                 .item(item(t!("chrome.move_to_new_window"), |this, _, cx| {
                     this.move_session_to_new_window(None, cx)
