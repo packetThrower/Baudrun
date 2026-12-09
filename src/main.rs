@@ -129,6 +129,8 @@ pub(crate) mod actions {
             TerminalSelectAll,
             // Find in scrollback (⌘F) — opens the terminal's find bar.
             TerminalFind,
+            // Save the scrollback to a text file.
+            SaveOutput,
             // Tab / Shift-Tab. GPUI Kit's `Root` context binds both
             // to focus traversal, and a dispatched action stops key
             // propagation — so without a more specific binding the
@@ -152,9 +154,9 @@ pub(crate) mod actions {
 }
 use actions::{
     About, ClearTerminal, Connect, ConnectToProfile, Disconnect, FontDecrease, FontIncrease,
-    FontReset, NewProfile, NewWindow, OpenInNewWindow, OpenSettings, Quit, Resume, SendBreak,
-    SendFile, Suspend, TerminalCopy, TerminalFind, TerminalPaste, TerminalSelectAll, TerminalTab,
-    ToggleSidebar,
+    FontReset, NewProfile, NewWindow, OpenInNewWindow, OpenSettings, Quit, Resume, SaveOutput,
+    SendBreak, SendFile, Suspend, TerminalCopy, TerminalFind, TerminalPaste, TerminalSelectAll,
+    TerminalTab, ToggleSidebar,
 };
 
 /// Default baud rate. 9600 8N1 is the universal serial-console speed
@@ -752,6 +754,9 @@ fn install_app_menu(
     cx.on_action(|_: &TerminalSelectAll, cx| {
         dispatch_to_app_view(cx, |app, _window, cx| app.shortcut_terminal_select_all(cx));
     });
+    cx.on_action(|_: &SaveOutput, cx| {
+        dispatch_to_app_view(cx, |app, window, cx| app.save_output(window, cx));
+    });
     cx.on_action(|_: &TerminalFind, cx| {
         dispatch_to_app_view(cx, |app, window, cx| app.shortcut_terminal_find(window, cx));
     });
@@ -1048,6 +1053,7 @@ fn install_menus(cx: &mut App) {
             MenuItem::action("New Profile", NewProfile),
             MenuItem::separator(),
             MenuItem::action("Send File…", SendFile),
+            MenuItem::action("Save Output…", SaveOutput),
             MenuItem::action("Open Profile in New Window", OpenInNewWindow),
         ]),
         // Standard macOS Edit menu — accelerator labels come from
