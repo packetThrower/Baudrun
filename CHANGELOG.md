@@ -24,7 +24,7 @@ final stable entry at tag time.
 - **Glass skin and Glass terminal theme.** Glass across the whole window,
   terminal included, like zorite's Glass skin; pick both together. Any
   terminal theme can now make its background translucent with an
-  `#rrggbbaa` value.
+  `#rrggbbaa` value; under skins without glass it's drawn solid.
 
 ### Changed
 
