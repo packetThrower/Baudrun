@@ -3109,9 +3109,26 @@ impl AppView {
     /// clipboard. Routed from the global `TerminalCopy` action
     /// (Cmd+C / Ctrl+C / Ctrl+Shift+C — see `apply_shortcut_bindings`)
     /// and from the terminal's right-click context menu.
+    /// When Copy is bound to plain Ctrl+C (the Windows / Linux default),
+    /// it's selection-aware: with nothing selected it sends the interrupt.
     pub(crate) fn shortcut_terminal_copy(&mut self, cx: &mut Context<Self>) {
+        let overrides = self
+            .settings_bus
+            .read(cx)
+            .current()
+            .shortcuts
+            .clone()
+            .unwrap_or_default();
+        let ctrl_c = crate::settings_view::effective_shortcut("copy", &overrides)
+            .eq_ignore_ascii_case("Control+C");
         let terminal = self.terminal.clone();
-        terminal.update(cx, |t, cx| t.copy_selection(cx));
+        terminal.update(cx, |t, cx| {
+            if ctrl_c {
+                t.copy_or_interrupt(cx)
+            } else {
+                t.copy_selection(cx)
+            }
+        });
     }
 
     /// Paste the system clipboard into the terminal. Routed from
