@@ -51,6 +51,7 @@ Deleting a user theme from Settings also removes its file.
 | `brogrammer`      | Brogrammer            | any dark skin              |
 | `molten`          | Molten                | **Foundry** skin           |
 | `tokyo-night`     | Tokyo Night           | **Tokyo Night** skin       |
+| `glass`           | Glass                 | **Glass** skin             |
 
 **Colorblind Safe** uses Bang Wong's palette
 ([Nature Methods, 2011](https://www.nature.com/articles/nmeth.1618)).
@@ -134,6 +135,10 @@ Foundry / Molten do).
 All color values accept the same shorthand the iTerm2 / Alacritty
 theme files use: `#rrggbb`, `#rgb`, `rgb()`, `rgba()`, or CSS
 named colors.
+
+`background` also takes `#rrggbbaa`: a translucent value lets the OS blur
+show through the terminal under a skin with `--window-blur: on` (Glass,
+Sidebar Glass). Under any other skin it's drawn solid.
 
 ## Variable meaning (ANSI palette)
 

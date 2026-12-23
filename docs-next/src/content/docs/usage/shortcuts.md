@@ -43,8 +43,8 @@ way you'd expect; the terminal binding doesn't shadow it.
 wire — it's forward-character on Cisco IOS and most shells.
 
 The right-click context menu on the terminal grid offers Copy, Paste
-and Select all plus **Clear**, with **Copy** greyed when there's no
-selection.
+and Select all plus **Clear** and **Save Output…**, with **Copy** greyed
+when there's no selection.
 
 :::note
 On Windows / Linux, `Ctrl+C` is selection-aware: with text selected it
