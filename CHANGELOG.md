@@ -15,6 +15,11 @@ final stable entry at tag time.
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-23
+
+Find in the scrollback, save it to a file, and a Glass skin for the whole
+window.
+
 ### Added
 
 - **Find in scrollback.** ⌘F (Ctrl+Shift+F on Windows and Linux) opens a

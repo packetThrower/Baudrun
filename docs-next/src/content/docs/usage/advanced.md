@@ -440,6 +440,9 @@ page for direct-download installs.
 - The buffer is strictly in-memory. Independent of, and not
   affected by, the Session logging feature. If you need permanent
   history, enable `logEnabled` on the profile.
+- **Save Output…** (File menu, the session's ⋯ menu, or right-click in
+  the terminal) writes the current scrollback and screen to a plain-text
+  file you pick.
 
 **Memory cost (approximate, at a 200-column terminal):**
 
@@ -459,8 +462,8 @@ proportionally less.
 
 Past ~100k lines, the dominant cost is still memory rather than
 CPU — alacritty's grid is a ring buffer with O(1) push, so output
-throughput stays steady. In-terminal search, if/when wired in,
-would scale linearly with line count.
+throughput stays steady. [Find](/Baudrun/usage/shortcuts/#terminal-pane-bindings)
+scales linearly with line count.
 
 ## Light / dark appearance
 
