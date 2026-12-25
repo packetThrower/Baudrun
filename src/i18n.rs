@@ -20,12 +20,16 @@
 ///
 /// `zh-CN` (Simplified Chinese) is the first non-English target —
 /// issue #72's reporter writes Simplified Chinese, and gpui-component
-/// already ships matching `zh-CN` widget strings. Traditional
-/// (`zh-TW` / `zh-HK`) is intentionally absent until someone asks:
-/// see `match_os_locale`, which routes Traditional OS locales to
-/// English rather than silently showing a Traditional user
-/// Simplified text.
-pub const SUPPORTED: &[(&str, &str)] = &[("en", "English"), ("zh-CN", "简体中文")];
+/// already ships matching `zh-CN` widget strings. `zh-TW`
+/// (Traditional Chinese, Taiwan) covers Traditional OS locales
+/// (`zh-Hant` / `zh-TW` / `zh-HK` / `zh-MO`): see `match_os_locale`,
+/// which routes them here rather than silently showing a Traditional
+/// user Simplified text.
+pub const SUPPORTED: &[(&str, &str)] = &[
+    ("en", "English"),
+    ("zh-CN", "简体中文"),
+    ("zh-TW", "繁體中文"),
+];
 
 /// Default / fallback locale. Must be a code gpui-component itself
 /// ships, and the language every Baudrun string is authored in.
@@ -99,10 +103,8 @@ fn match_os_locale(os: &str) -> Option<&'static str> {
             .iter()
             .any(|t| matches!(*t, "hant" | "tw" | "hk" | "mo"));
         if traditional {
-            // No Traditional catalog yet — prefer English over
-            // showing a Traditional reader Simplified text. Reorders
-            // to a real match automatically once `zh-TW`/`zh-HK`
-            // join SUPPORTED.
+            // Traditional catalog (`zh-TW`) ships — route Traditional
+            // readers there, never to Simplified text.
             return supported("zh-tw").or_else(|| supported("zh-hk"));
         }
         return supported("zh-cn");
@@ -160,11 +162,10 @@ mod tests {
     }
 
     #[test]
-    fn traditional_chinese_falls_through_until_shipped() {
-        // No Traditional catalog yet → None (caller uses English)
-        // rather than silently serving Simplified.
+    fn traditional_chinese_os_locales_resolve_to_zh_tw() {
+        // Traditional catalog ships → zh-TW, never Simplified.
         for os in ["zh-TW", "zh-Hant", "zh-Hant-TW", "zh-HK", "zh-MO"] {
-            assert_eq!(match_os_locale(os), None, "{os}");
+            assert_eq!(match_os_locale(os), Some("zh-TW"), "{os}");
         }
     }
 
@@ -201,6 +202,10 @@ mod tests {
         rust_i18n::set_locale("zh-CN");
         assert_eq!(t!("app.saved"), "已保存");
         assert_eq!(t!("settings.language_title"), "语言");
+
+        rust_i18n::set_locale("zh-TW");
+        assert_eq!(t!("app.saved"), "已儲存");
+        assert_eq!(t!("settings.language_title"), "語言");
 
         // Interpolation must substitute, not print the placeholder.
         rust_i18n::set_locale("en");
