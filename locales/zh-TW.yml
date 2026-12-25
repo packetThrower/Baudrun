@@ -1,0 +1,368 @@
+_version: 1
+
+# Traditional Chinese (Taiwan) translation of Baudrun's UI strings.
+# Mirrors locales/en.yml key for key; untranslated keys would fall
+# back to English. Interpolation uses rust-i18n's `%{name}` syntax.
+# Technical tokens (HEX, DTR, RTS, CR, LF, CRLF, XON/XOFF, RTS/CTS,
+# USB, UART, RS-485, product names) stay untranslated, per
+# locales/README.md.
+
+welcome:
+  heading: Baudrun
+  pick_profile: "從側邊欄選擇一個設定檔，即可開始工作階段。"
+  create_first: "按一下設定檔清單上方的 + 即可建立。"
+  new_profile: 新增設定檔
+
+terminal:
+  menu:
+    copy: 複製
+    paste: 貼上
+    select_all: 全選
+    clear: 清除
+    save_output: "儲存輸出…"
+  find:
+    placeholder: 尋找
+    none: 沒有結果
+    count: "第 %{current} 個，共 %{total} 個"
+  paste_confirm:
+    title: "要貼上多行內容嗎？"
+    body: "即將把 %{count} 行貼到終端機。"
+
+settings_chrome:
+  config_dir_unavailable: "（無法使用：%{err}）"
+
+chrome:
+  move_session_to_new_window: 將工作階段移至新視窗
+  edit_profile_suspend: "編輯設定檔…（保持連接埠開啟）"
+  connect_in_new_window: 在新視窗中連線
+  send_break: 傳送 Break
+  send_hex: "傳送 Hex…"
+  send_file: "傳送檔案…"
+  find: "尋找…"
+  save_output: "儲存輸出…"
+  move_to_new_window: 移至新視窗
+  more_actions: 更多動作
+  session_suspended_title: 工作階段已暫停
+  suspended_banner_detail: "連接埠仍然開啟，位元組會持續流入捲動緩衝區。"
+  session_suspended_heading: 工作階段已暫停
+  no_port: "（沒有連接埠）"
+  suspended_pane_detail: "連接埠保持開啟；位元組會持續流入捲動緩衝區。"
+  resume_button: 繼續
+  about_version: "版本 %{version}（原型）"
+  about_copyright: "© 2025–2026 packetThrower / Baudrun 貢獻者"
+  view_on_github: 在 GitHub 上查看
+  open_error: "開啟 %{port}：%{base}"
+  open_error_permission_linux: "開啟 %{port}：%{base} — 你的使用者帳號無法存取這個序列埠。修正方法：安裝 Baudrun 的 udev 規則（若你使用 .deb / .rpm / .pkg.tar.zst 安裝程式則已安裝；若未生效，請重新執行安裝程式），然後拔下並重新插入 USB 轉接器。臨時做法：`sudo chmod 666 %{port}` 可開啟本次插入的連接埠。舊式的 dialout 群組流程（`sudo usermod -aG dialout $USER` + 登出 + 重新登入）也可以。"
+  reconnecting_suffix: " · 重新連線中…"
+  dtr_asserted_tooltip: "DTR 已置位 — 按一下可清除"
+  dtr_deasserted_tooltip: "DTR 已清除 — 按一下可置位"
+  rts_asserted_tooltip: "RTS 已置位 — 按一下可清除"
+  rts_deasserted_tooltip: "RTS 已清除 — 按一下可置位"
+  clear_button: 清除
+  suspend_button: 暫停
+  suspend_tooltip: "保持連接埠開啟並編輯這個設定檔"
+  disconnect_button: 中斷連線
+  reconnecting: "正在重新連線至 %{port} @ %{baud}…"
+  connected: "已連線至 %{port} @ %{baud}"
+  editing: "正在編輯 %{name}"
+  editing_new: 正在編輯新的設定檔
+  not_connected: 未連線
+  chip_hex: HEX
+  chip_time: 時間
+  chip_line: "行號"
+  chip_to_file: 存入檔案
+  scrollback_tooltip: "捲動緩衝區行數：已填 / 上限"
+  collapse_sidebar_tooltip: 收起側邊欄
+  expand_sidebar_tooltip: 展開側邊欄
+  profiles_label: 設定檔
+  new_profile_tooltip: 新增設定檔
+  new_window_tooltip: 新增視窗
+  settings_tooltip: 設定
+
+app:
+  output_saved: "已將輸出儲存至 %{path}"
+  save_output_failed: "無法儲存輸出：%{error}"
+  about_title: 關於 Baudrun
+  auto_reconnect_gave_up: "自動重新連線至 %{port} 在嘗試 15 次後放棄"
+  break_failed: "無法傳送 Break：%{error}"
+  break_sent: 已傳送 Break
+  cancel: 取消
+  choose_file_prompt: 選擇要傳送的檔案
+  connect_before_file: 傳送檔案前，請先連線至一個連接埠。
+  connect_before_hex: 傳送 Hex 前，請先連線至一個連接埠。
+  connected: "已連線至 %{port} @ %{baud}"
+  disconnected: 已中斷連線
+  dtr_asserted: DTR 已置位
+  dtr_deasserted: DTR 已清除
+  dtr_toggle_failed: "DTR 切換失敗：工作階段已關閉"
+  file: 檔案
+  file_fallback: 檔案
+  font_size: "字型大小：%{size}"
+  font_size_update_failed: "字型大小更新失敗：%{error}"
+  hex_empty: 空的
+  invalid: "無效：%{error}"
+  move_session_failed: "移動工作階段失敗：%{error}"
+  no_port: 未設定連接埠
+  no_port_set: 設定檔未設定連接埠
+  not_connected: 未連線
+  open_unknown: "開啟 %{port}：不明"
+  profile_gone: 設定檔已不存在
+  profile_not_found: 找不到設定檔
+  protocol: 通訊協定
+  read_file_failed: "無法讀取檔案：%{error}"
+  reconnected: 已重新連線
+  removed_profile: "已移除設定檔「%{name}」"
+  reorder_failed: "無法重新排序設定檔：%{error}"
+  restore_failed: "無法還原設定檔：%{error}"
+  restored_profile: "已還原設定檔「%{name}」"
+  rts_asserted: RTS 已置位
+  rts_deasserted: RTS 已清除
+  rts_toggle_failed: "RTS 切換失敗：工作階段已關閉"
+  save_failed: "儲存失敗：%{error}"
+  saved: 已儲存
+  send: 傳送
+  send_file_help: "按一下「傳送」前，請先在目標裝置上啟動接收端（rx、loady、bootloader 的「Receive File」選單等）。傳輸會等待接收端交握最多 60 秒，逾時便會放棄。"
+  send_file_title: 傳送檔案
+  send_hex_help: "以空格分隔、緊密排列或加 0x 前綴都可以，效果相同：02 FF AA 55、02FFAA55、0x02 0xFF 0xAA 0x55。"
+  send_hex_title: 傳送 Hex 位元組
+  sending_file: "正在傳送「%{name}」"
+  sent_byte_one: "已傳送 %{count} 個位元組"
+  sent_bytes_many: "已傳送 %{count} 個位元組"
+  sent_file: "已傳送「%{name}」"
+  session_dropped_no_reconnect: 工作階段已中斷（自動重新連線已關閉）
+  session_dropped_profile_gone: "工作階段已中斷（設定檔 %{id} 已不存在）"
+  session_dropped_reconnecting: "工作階段已中斷 — 正在自動重新連線…"
+  session_log: "工作階段記錄：%{path}"
+  session_log_open_failed: "開啟工作階段記錄失敗：%{error}"
+  session_moved: 工作階段已移至新視窗
+  session_suspended: 工作階段已在背景保持運作
+  settings_window_title: "設定 · Baudrun"
+  transfer_failed: "傳輸失敗：%{error}"
+  undo: 復原
+  unknown_file: "（不明）"
+  unnamed: "（未命名）"
+
+editor:
+  rescan_ports_tooltip: 重新掃描連接埠
+  name_placeholder: 我的交換器
+  baud_custom_placeholder: "鮑率，例如 250000"
+  custom_suffix: "%{name}（自訂）"
+  subtitle_edit: 編輯設定檔
+  subtitle_new: 新增設定檔
+  unnamed_title: "（未命名）"
+  delete_button: 刪除
+  save_button: 儲存
+  cancel_button: 取消
+  disconnect_button: 中斷連線
+  resume_button: 繼續
+  connect_button: 連線
+  advanced_desc: 控制線、Hex 檢視、時間戳記、工作階段記錄。
+  control_lines_desc: "只有特定轉接器或裝置才需要（RS-485 方向、Arduino DTR 重置、以 DTR 判斷工作階段生命週期的韌體）。"
+  tab:
+    connection: 連線
+    highlighting: 醒目提示
+    advanced: 進階
+  section:
+    terminal: 終端機
+    control_lines: 控制線
+    output: 輸出
+    paste_safety: 貼上安全性
+  field:
+    name: 名稱
+    serial_port: 序列埠
+    baud_rate: 鮑率
+    data_bits: 資料位元
+    parity: 同位檢查
+    stop_bits: 停止位元
+    flow_control: 流量控制
+    send_line_ending: 傳送換行字元
+    backspace_sends: BACKSPACE 傳送
+    local_echo: 本機回顯
+    dtr_on_connect: 連線時 DTR
+    rts_on_connect: 連線時 RTS
+    dtr_on_disconnect: 中斷連線時 DTR
+    rts_on_disconnect: 中斷連線時 RTS
+    slow_paste_delay: 緩慢貼上延遲（毫秒）
+    paste_line_delay: 行延遲（毫秒）
+  theme:
+    use_global_default: 使用全域預設值
+    title: 終端機主題
+    desc: "只為這個設定檔覆寫全域預設主題。適合為不同裝置保留不同配色（例如正式環境路由器用帶紅色調的、實驗室交換器用沉穩的綠色）。保持「使用全域預設值」即可繼承「設定 → 主題」的設定。"
+  driver:
+    usb_device: USB 裝置
+    serial_prefix: " · 序號 "
+    not_loaded_title: "偵測到 %{chipset} — 驅動程式未載入"
+    install_button: "安裝驅動程式…"
+  highlight:
+    master_desc: 這個設定檔的主開關。關閉時，接收到的輸出不會套用任何規則式上色，不論下方啟用了哪些套件。
+    master_toggle: 為這個設定檔醒目提示終端機輸出
+    override_toggle: 覆寫全域套件選擇
+    packs_title: 醒目提示套件
+    packs_desc: "繼承「設定」中的全域選擇，或為這個設定檔覆寫。覆寫關閉時，各列會顯示全域目前廣播的內容（唯讀）。"
+  output:
+    timestamps: 行時間戳記
+    timestamps_hint: 在每一行前加上實際時間
+    line_numbers: 行號
+    line_numbers_hint: 在每一行前加上工作階段內的計數器（重新連線時重置）
+    hex_view: Hex 檢視
+    hex_view_hint: 以 Hex 傾印顯示接收到的位元組
+    log_enabled: 將工作階段記錄至檔案
+    log_enabled_hint: "原始位元組；目的地在「設定 → 進階」中設定"
+    auto_reconnect: 中斷時自動重新連線
+    auto_reconnect_hint: 輪詢等待連接埠再次出現（最多 30 秒）並自動重新開啟
+  paste:
+    warn_multiline: 確認多行貼上
+    warn_multiline_hint: 貼上的文字含有換行時，先提示再傳送
+    slow: 緩慢貼上
+    slow_hint: 逐字傳送並加入延遲
+    line_delay_hint: "每一行貼上後暫停，讓裝置完成回覆（0 = 關閉）。500–1000 毫秒適合 Cisco IOS，它在回覆途中收到輸入時會遺失輸出。"
+    safety_desc: "避免「貼錯視窗」的失誤，並控制貼上速度，以免較慢裝置的 UART 遺失位元組。"
+
+opts:
+  baud:
+    "9600": "9600（預設）"
+    custom: "自訂…"
+  parity:
+    none: 無
+    odd: 奇同位
+    even: 偶同位
+    mark: Mark
+    space: Space
+  flow_control:
+    none: 無
+    rtscts: RTS/CTS
+    xonxoff: XON/XOFF
+  line_ending:
+    cr: "CR (\\r) — 交換器、路由器"
+    lf: "LF (\\n) — Linux 主控台"
+    crlf: "CRLF (\\r\\n) — 舊系統 / Windows"
+  line_policy:
+    default: 預設（保持原狀）
+    assert: 置位（高電位）
+    deassert: 清除（低電位）
+  backspace:
+    del: "DEL (0x7F) — VT100、xterm、現代系統"
+    bs: "BS (0x08) — 較舊的 Cisco、Foundry"
+  port_not_connected: "%{port}（未連線）"
+
+settings:
+  tab:
+    appearance: 外觀
+    themes: 主題
+    shortcuts: 快捷鍵
+    highlighting: 醒目提示
+    accessibility: 輔助使用
+    updates: 更新
+    advanced: 進階
+  appearance_auto: 自動（跟隨系統）
+  appearance_light: 淺色
+  appearance_dark: 深色
+  language_auto: 自動（跟隨系統）
+  log_dir_placeholder: 預設
+  app_skin_title: 應用程式外觀樣式
+  app_skin_desc: "應用程式介面（側邊欄、窗格、按鈕）的外觀。不會影響終端機配色 — 那是「主題」分頁的設定。"
+  appearance_title: 外觀
+  appearance_desc: "目前樣式的淺色或深色版本。「自動」會跟隨系統設定。標示為僅深色的樣式會忽略此設定並固定為深色。"
+  language_title: 語言
+  language_desc: "介面語言。「自動」會跟隨作業系統。立即生效 — 無需重新啟動。終端機輸出永遠不會被翻譯。"
+  font_size_title: 終端機字型大小
+  font_size_desc: "終端機窗格等寬字型的像素大小。留空則使用預設值（13）。只會改變終端機格線 — 介面文字大小是固定的。"
+  scrollback_title: 捲動緩衝區
+  scrollback_desc: "為滑鼠滾輪捲動保留的終端機輸出行數。數值越高使用的記憶體越多，但可以捲回查看更多忙碌工作階段的內容。留空則使用預設值（10000）。"
+  installed_skins_title: 已安裝的樣式
+  no_custom_skins: 未安裝自訂樣式。使用「匯入」新增樣式 JSON 檔案。
+  default_theme_title: 預設主題
+  default_theme_desc: 供未設定自己主題的設定檔使用。
+  installed_themes_title: 已安裝的主題
+  import_itermcolors: "匯入 .itermcolors…"
+  tag_custom: 自訂
+  tag_builtin: 內建
+  tag_custom_dark_only: "自訂 · 僅深色"
+  preview: 預覽
+  import_skin: "匯入樣式…"
+  import_pack: "匯入套件…"
+  highlight_packs_title: 醒目提示套件
+  highlight_packs_desc: "選擇哪些內建或匯入的規則套件為終端機輸出上色。可以疊加任意多個 — 每個套件的符合結果會依序合併。若全部取消勾選，醒目提示便會關閉，即使設定檔已啟用它。"
+  tip:
+    delete_theme: 刪除匯入的主題
+    delete_pack: 刪除匯入的套件
+    remove_skin: 移除匯入的樣式
+  capture_prompt: "請按一個鍵…（按 Esc 取消）"
+  keyboard_shortcuts_title: 鍵盤快捷鍵
+  keyboard_shortcuts_desc: "按一下綁定即可錄製新的按鍵組合；按 Escape 取消。使用 ↺ 可將該列重置為平台預設值。macOS 使用以 Cmd 為主的組合（Cmd 永遠不是終端機控制字元，所以單獨的 ⌘K 是安全的）；Linux/Windows 使用 Ctrl+Shift，讓單獨的 Ctrl+字母仍能傳送到裝置。"
+  reduce_motion_title: 減少動態效果
+  reduce_motion_desc: 遵循作業系統的減少動態效果偏好。啟動時從系統讀取；沒有應用程式內的覆寫設定。
+  reduce_motion:
+    status_on: "開啟 — Baudrun 會略過重新連線指示點的脈動，並讓終端機游標保持靜止。"
+    status_off: "關閉 — Baudrun 的選用動畫（重新連線指示點脈動、終端機游標閃爍）已開啟。"
+    path_macos: "在「系統設定 → 輔助使用 → 顯示方式 → 『減少動態效果』」中變更。"
+    path_windows: "在「設定 → 輔助使用 → 視覺效果 → 『動畫效果』」中變更。"
+    path_other: 透過你的桌面環境的輔助使用 / 動畫設定變更。
+    stale_note: 只在應用程式啟動時偵測一次。若這裡的數值看起來過時，請在切換系統設定後重新啟動 Baudrun。
+  updates_title: 更新
+  updates_desc: "Baudrun 會在應用程式啟動時向 GitHub Releases 查詢一次是否有新版本。不會自動下載 — 有更新可用時，側邊欄的齒輪圖示會出現琥珀色小點，此窗格會顯示新版本，並提供按鈕開啟 Releases 頁面。"
+  update_prefs_title: 更新偏好設定
+  update_prefs_desc: "完全停用檢查，或選擇顯示預先發行標籤（`-alpha.*` / `-beta.*` / `-rc.*`）。"
+  updates:
+    checks_disabled: 更新檢查已停用。
+    available_dismissed: "v%{version} 已推出 — 你已忽略這個版本。"
+    available: "v%{version} 已推出。"
+    up_to_date: Baudrun 已是最新版本。
+    current_version: "目前執行的是 v%{version}。"
+    view_release: 查看發行版本
+    dismiss: 忽略這個版本
+    check_on_launch: 啟動時檢查更新
+    include_prerelease: 包含預先發行版本（alpha / beta / rc）
+  log_dir_title: 工作階段記錄目錄
+  log_dir_desc: "啟用了「將工作階段記錄至檔案」的設定檔會把記錄寫到這裡。留空則使用預設值。"
+  choose: "選擇…"
+  reset: 重置
+  reveal: 顯示
+  usb_driver_title: USB 驅動程式偵測
+  usb_driver_desc: 當 USB 序列轉接器已插入但未安裝廠商驅動程式時，在設定檔表單中顯示橫幅。
+  copy_on_select_title: 選取時複製
+  copy_on_select_desc: "PuTTY 風格 — 放開滑鼠時自動將終端機選取內容複製到剪貼簿。無需為每段文字按 ⌘/Ctrl+C。"
+  window_state_title: 視窗狀態
+  window_state_desc: "在你離開時的位置重新開啟 Baudrun 和「設定」視窗。關閉後，每次啟動都會回到置中的預設大小。「重置」按鈕會清除已儲存的幾何資訊，並立即調整對應的現有視窗大小。"
+  window_state_toggle: 啟動時還原視窗大小和位置
+  reset_settings_window: 重置「設定」視窗
+  reset_main_window: 重置主視窗
+  config_dir_title: 設定目錄
+  config_dir_desc: "Baudrun 儲存設定檔、主題、樣式、醒目提示套件和 settings.json 的位置。選擇其他位置可以在多台電腦之間共用設定（Dropbox、iCloud Drive、dotfile 儲存庫），或從乾淨的目錄進行測試。下次啟動時生效。"
+  theme_preview:
+    subtitle_imported: "匯入的主題 · 範例輸出 · 最後一行顯示文字選取"
+    subtitle_builtin: "內建主題 · 範例輸出 · 最後一行顯示文字選取"
+  undo: 復原
+  prompt:
+    choose_config_dir: 選擇 Baudrun 設定目錄
+    choose_log_dir: 選擇工作階段記錄目錄
+    import_skin: 匯入樣式 JSON
+    import_theme: "匯入主題（.itermcolors 或 JSON）"
+    import_pack: 匯入醒目提示套件 JSON
+  toast:
+    save_failed: "無法儲存設定：%{err}"
+    config_open_failed: "無法開啟設定目錄：%{err}"
+    config_set: 已設定設定目錄。請重新啟動 Baudrun 以使用它。
+    config_set_failed: "無法設定設定目錄：%{err}"
+    config_reset: 已重置設定目錄。請重新啟動 Baudrun 以使用預設值。
+    config_reset_failed: "無法重置設定目錄：%{err}"
+    log_dir_updated: 已更新記錄目錄
+    log_dir_reset: 已將記錄目錄重置為預設值
+    skin_imported: "已匯入樣式「%{name}」"
+    skin_import_failed: "無法匯入樣式：%{err}"
+    skin_removed: "已移除樣式「%{name}」"
+    skin_delete_failed: "無法刪除樣式：%{err}"
+    skin_restored: "已還原樣式「%{name}」"
+    skin_restore_failed: "無法還原樣式：%{err}"
+    theme_imported: "已匯入主題「%{name}」"
+    theme_import_failed: "無法匯入主題：%{err}"
+    theme_removed: "已移除主題「%{name}」"
+    theme_delete_failed: "無法刪除主題：%{err}"
+    theme_restored: "已還原主題「%{name}」"
+    theme_restore_failed: "無法還原主題：%{err}"
+    pack_imported: "已匯入套件「%{name}」"
+    pack_import_failed: "無法匯入套件：%{err}"
+    pack_removed: "已移除套件「%{name}」"
+    pack_delete_failed: "無法刪除套件：%{err}"
+    pack_restored: "已還原套件「%{name}」"
+    pack_restore_failed: "無法還原套件：%{err}"

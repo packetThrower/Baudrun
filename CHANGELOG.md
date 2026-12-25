@@ -15,6 +15,12 @@ final stable entry at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Traditional Chinese (Taiwan) UI language.** Pick 繁體中文 in
+  Settings → Appearance → Language, or let Auto follow a Traditional
+  Chinese OS locale (`zh-Hant` / `zh-TW` / `zh-HK` / `zh-MO`).
+
 ## [0.18.0] — 2026-12-23
 
 Find in the scrollback, save it to a file, and a Glass skin for the whole
